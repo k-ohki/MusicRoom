@@ -2,7 +2,7 @@
 // Note labels carry data-n (a MIDI number) so they can be relabeled when the language changes.
 import { isNatural, noteName, t } from './i18n.js';
 import { thereminFreq, wahMidi } from './audio.js';
-import { guitarSVG, GUITAR_VIEW, violinSVG, VIOLIN_VIEW, VLN_Y, BOW_ZONE, wahSVG, WAH_VIEW, STEM, HEAD, ocarinaSVG, OCARINA_VIEW, thereminSVG, DRUM_ART, DRUM_DEFS, responsiveViewBox } from './art.js';
+import { guitarSVG, GUITAR_VIEW, violinSVG, VIOLIN_VIEW, VLN_Y, BOW_ZONE, wahSVG, WAH_VIEW, STEM, HEAD, trumpetSVG, tubaSVG, tromboneSVG, TRB, BRASS_DEFS, ocarinaSVG, OCARINA_VIEW, thereminSVG, DRUM_ART, DRUM_DEFS, responsiveViewBox } from './art.js';
 
 const $ = (s) => document.querySelector(s);
 const range = (lo, hi) => Array.from({ length: hi - lo + 1 }, (_, i) => lo + i);
@@ -66,7 +66,7 @@ function bindPlayable(hit) {
   const fingers = new Map(); // pointerId -> element under it (or null between keys)
   const playableAt = (el) => el?.closest?.('[data-k][data-a]:not(.str)') || null;
   // Controls and instruments with their own gestures are left alone.
-  const ownGesture = (el) => el.closest('button, input, label, .thr, .gtr, .chords, .prow, .oca, .vln, .wah');
+  const ownGesture = (el) => el.closest('button, input, label, .thr, .gtr, .chords, .prow, .oca, .vln, .wah, .brass');
   const play = (el) => {
     const kind = el.dataset.k;
     hit(kind, kind === 'drum' ? el.dataset.a : Number(el.dataset.a));
@@ -606,6 +606,118 @@ function openBeak(box, a) {
   box.querySelector('.wmouth').style.transform = `scaleY(${0.05 + a})`;
 }
 
+// ---------------------------------------------------------------- brass
+// Natural notes (harmonics) available without valves, low to high.
+const TRUMPET_PARTIALS = [60, 67, 72, 76, 79, 84]; // C4 G4 C5 E5 G5 C6
+const TUBA_PARTIALS = [36, 43, 48, 52, 55, 60]; // C2 G2 C3 E3 G3 C4
+const TROMBONE_LANES = [65, 62, 58, 53]; // lanes top to bottom: F4 D4 B♭3 F3 in 1st position
+const VALVE_DROP = { 1: 2, 2: 1, 3: 3 };
+
+/**
+ * Trumpet / tuba, played like the real thing: hold a breath pad (bottom) to blow a natural note,
+ * and hold valves (on the instrument) to lower it — valve 1: 2 semitones, 2: 1, 3: 3.
+ * With a mouse, a click on a valve keeps it down until clicked again.
+ */
+function buildValveBrass(kind, svgHtml, partials, hit) {
+  const box = $(`#${kind}`);
+  box.innerHTML = svgHtml;
+  const down = new Map(); // pointerId -> { type: 'pad', i } | { type: 'valve', v }
+  const latched = new Set();
+  let sounding = null;
+  const valvesDown = () => {
+    const v = new Set(latched);
+    down.forEach((d) => { if (d.type === 'valve') v.add(d.v); });
+    return v;
+  };
+  const padNow = () => [...down.values()].filter((d) => d.type === 'pad').pop();
+  const render = () => {
+    const v = valvesDown();
+    box.querySelectorAll('.valve').forEach((el) => el.classList.toggle('down', v.has(Number(el.dataset.v))));
+    const pad = padNow();
+    box.querySelectorAll('.bpad').forEach((el) => el.classList.toggle('on', pad != null && Number(el.dataset.p) === pad.i));
+  };
+  const sound = () => {
+    const pad = padNow();
+    if (!pad) {
+      if (sounding != null) { sounding = null; hit(kind, ['e']); }
+    } else {
+      const drop = [...valvesDown()].reduce((sum, v) => sum + VALVE_DROP[v], 0);
+      const m = partials[pad.i] - drop;
+      if (m !== sounding) { sounding = m; hit(kind, ['s', m]); }
+    }
+    render();
+  };
+  box.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    try { box.setPointerCapture(e.pointerId); } catch { /* ignore */ }
+    const valve = e.target.closest?.('.valve');
+    const pad = e.target.closest?.('.bpad');
+    if (valve) {
+      const v = Number(valve.dataset.v);
+      if (e.pointerType === 'mouse') { if (latched.has(v)) latched.delete(v); else latched.add(v); } else down.set(e.pointerId, { type: 'valve', v });
+    } else if (pad) {
+      down.set(e.pointerId, { type: 'pad', i: Number(pad.dataset.p) });
+    }
+    sound();
+  });
+  box.addEventListener('pointermove', (e) => {
+    const d = down.get(e.pointerId);
+    if (!d || d.type !== 'pad') return;
+    const pad = document.elementFromPoint(e.clientX, e.clientY)?.closest?.('.bpad');
+    if (pad && Number(pad.dataset.p) !== d.i) { d.i = Number(pad.dataset.p); sound(); } // slur to another harmonic
+  });
+  const lift = (e) => { if (down.delete(e.pointerId)) sound(); };
+  box.addEventListener('pointerup', lift);
+  box.addEventListener('pointercancel', lift);
+}
+
+/** Trombone: press in the lanes; left-right moves the slide (continuous pitch), the lane is the lip position. */
+function buildTrombone(hit) {
+  const box = $('#trb');
+  box.innerHTML = tromboneSVG(TROMBONE_LANES);
+  const svg = box.querySelector('svg');
+  const slide = box.querySelector('.tslide');
+  const dot = box.querySelector('.tfinger');
+  const toSvg = (e) => new DOMPoint(e.clientX, e.clientY).matrixTransform(svg.getScreenCTM().inverse());
+  let id = null;
+  let last = null;
+  const play = (p, start) => {
+    const pos = Math.min(1, Math.max(0, (p.x - TRB.x0) / (TRB.x1 - TRB.x0)));
+    const lane = Math.min(3, Math.max(0, Math.floor((p.y - TRB.y0) / TRB.lane)));
+    const m = Math.round((TROMBONE_LANES[lane] - pos * 6) * 100) / 100;
+    slide.setAttribute('transform', `translate(${pos * TRB.travel} 0)`);
+    dot.setAttribute('cx', TRB.x0 + pos * (TRB.x1 - TRB.x0));
+    dot.setAttribute('cy', TRB.y0 + (lane + 0.5) * TRB.lane);
+    box.querySelectorAll('.lane').forEach((el) => el.classList.toggle('on', Number(el.dataset.l) === lane));
+    if (start || Math.abs(m - last) >= 0.02) { last = m; hit('trb', ['s', m]); }
+  };
+  box.addEventListener('pointerdown', (e) => {
+    const p = toSvg(e);
+    if (p.y < TRB.y0 - 30) return;
+    e.preventDefault();
+    try { box.setPointerCapture(e.pointerId); } catch { /* ignore */ }
+    id = e.pointerId;
+    dot.classList.add('on');
+    play(p, true);
+  });
+  box.addEventListener('pointermove', (e) => { if (e.pointerId === id) play(toSvg(e), false); });
+  const lift = (e) => {
+    if (e.pointerId !== id) return;
+    id = null;
+    dot.classList.remove('on');
+    box.querySelectorAll('.lane.on').forEach((el) => el.classList.remove('on'));
+    hit('trb', ['e']);
+  };
+  box.addEventListener('pointerup', lift);
+  box.addEventListener('pointercancel', lift);
+}
+
+/** Big note name while a brass instrument sounds (live and on replay). */
+export function showBrass(kind, [phase, m]) {
+  const label = document.querySelector(`#${kind} .bnote`);
+  if (label) label.textContent = phase === 's' ? noteName(Math.round(m)) : '';
+}
+
 export function buildInstruments(hit) {
   buildPiano();
   buildBars();
@@ -617,6 +729,10 @@ export function buildInstruments(hit) {
   buildOcarina(hit);
   buildViolin(hit);
   buildWah(hit);
+  document.body.insertAdjacentHTML('afterbegin', BRASS_DEFS);
+  buildValveBrass('tpt', trumpetSVG(TRUMPET_PARTIALS), TRUMPET_PARTIALS, hit);
+  buildValveBrass('tba', tubaSVG(TUBA_PARTIALS), TUBA_PARTIALS, hit);
+  buildTrombone(hit);
   const guitar = buildGuitar(hit);
   return { guitar };
 }

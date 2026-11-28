@@ -2,7 +2,7 @@
   "name": "music-room",
   "version": "1.0.0",
   "private": true,
-  "description": "Music Room — play eleven instruments, learn songs and record multitrack jams. Web (GitHub Pages), iOS and Windows from one codebase.",
+  "description": "Music Room — play fourteen instruments, learn songs and record multitrack jams. Web (GitHub Pages), iOS and Windows from one codebase.",
   "license": "MIT",
   "scripts": {
     "serve": "npx --yes http-server web -p 8080 -c-1",

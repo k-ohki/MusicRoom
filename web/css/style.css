@@ -234,6 +234,26 @@ button:focus-visible, select:focus-visible { outline: 3px solid var(--acc); outl
   .vln { aspect-ratio: 700 / 328; }
 }
 
+/* brass: trumpet, trombone, tuba */
+.brass { position: relative; aspect-ratio: 1000 / 820; width: min(100%, 900px, calc((100dvh - 230px) * 1000 / 820)); min-width: min(100%, 320px); margin: 0 auto; }
+.bnote { fill: var(--glow); font-size: 72px; font-weight: 800; dominant-baseline: middle; text-anchor: start; }
+.valve .vmove { transition: transform .05s; }
+.valve.down .vmove { transform: translateY(26px); }
+.valve .vlb { fill: #4a3a10; font-size: 26px; }
+.valve.down ellipse:last-of-type { fill: #ffd84a; }
+.bpad .pd { fill: #ffffff18; stroke: #ffffff55; stroke-width: 3; transition: fill .06s; }
+.bpad .lb { fill: var(--cream); font-size: 34px; }
+.bpad.on .pd { fill: #ffd84a; stroke: #ffd84a; }
+.bpad.on .lb { fill: #2a1838; }
+.lane rect { fill: #ffffff10; stroke: #ffffff40; stroke-width: 3; transition: fill .06s; }
+.lane.on rect { fill: #ffd84a40; stroke: #ffd84a; }
+.lane .lb { fill: var(--cream); font-size: 30px; }
+.tmark { stroke: #ffffff40; stroke-width: 3; stroke-dasharray: 8 10; }
+.tnum { fill: var(--cream); font-size: 24px; font-weight: 800; text-anchor: middle; opacity: .7; }
+.tfinger { fill: #ffd84a; opacity: 0; filter: drop-shadow(0 0 10px #ffd84a); pointer-events: none; }
+.tfinger.on { opacity: .9; }
+.tslide { transition: transform .03s linear; }
+
 /* theremin */
 .thr {
   position: relative; height: clamp(240px, 46vw, 360px); overflow: hidden; border-radius: 18px;

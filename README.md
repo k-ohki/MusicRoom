@@ -1,6 +1,6 @@
 # Music Room
 
-Eleven playable instruments in one app: piano, xylophone, glockenspiel, kalimba, steel pan, ocarina, violin, theremin, Ao Tone (a singing origami penguin), drums and guitar. It also has a Song Mode with 20 public-domain songs and a multitrack recorder that saves to the device. English and Japanese.
+Fourteen playable instruments in one app: piano, xylophone, glockenspiel, kalimba, steel pan, ocarina, violin, trumpet, trombone, tuba, theremin, Ao Tone (a singing origami penguin), drums and guitar. It also has a Song Mode with 20 public-domain songs and a multitrack recorder that saves to the device. English and Japanese.
 
 **Play it in your browser: https://k-ohki.github.io/MusicRoom/**. It works offline after the first visit and can be added to the Home Screen.
 

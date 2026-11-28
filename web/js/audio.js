@@ -217,6 +217,41 @@ const HELD = {
 };
 // Voices are keyed "instrument|player": the live player and each recorded track get their own,
 // so overdubbed tracks on the same instrument don't cut each other off.
+// Brass: two slightly detuned saws through a low-pass that opens quickly after each attack
+// (the bright "blat" of a horn), plus a little breath. bright = filter cutoff as a multiple of the pitch.
+function brass(bright) {
+  return (f, out) => {
+    const o = ctx.createOscillator();
+    const o2 = ctx.createOscillator();
+    o.type = 'sawtooth'; o2.type = 'sawtooth'; o2.detune.value = 7;
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass'; lp.Q.value = 1.1;
+    const t = ctx.currentTime;
+    lp.frequency.setValueAtTime(Math.min(8000, f * 1.2), t);
+    lp.frequency.setTargetAtTime(Math.min(8000, f * bright), t, 0.05);
+    const n = ctx.createBufferSource();
+    n.buffer = noiseBuf; n.loop = true;
+    const bp = ctx.createBiquadFilter();
+    bp.type = 'bandpass'; bp.Q.value = 2;
+    const ng = ctx.createGain();
+    ng.gain.value = 0.02;
+    o.connect(lp); o2.connect(lp); lp.connect(out); n.connect(bp); bp.connect(ng); ng.connect(out);
+    return {
+      sources: [o, o2, n],
+      pitched: [o, o2],
+      tune(freq, at, tau) {
+        o.frequency.setTargetAtTime(freq, at, tau);
+        o2.frequency.setTargetAtTime(freq, at, tau);
+        lp.frequency.setTargetAtTime(Math.min(8000, freq * bright), at, Math.max(tau, 0.03));
+        bp.frequency.setTargetAtTime(freq * 2, at, tau);
+      },
+    };
+  };
+}
+HELD.tpt = { transpose: 0, level: 0.2, attack: 0.03, release: 0.06, glide: 0.015, vibrato: [5.5, 0.004, 0.35], build: brass(7) };
+HELD.trb = { transpose: 0, level: 0.24, attack: 0.04, release: 0.07, glide: 0.02, vibrato: [5, 0.004, 0.4], build: brass(6) };
+HELD.tba = { transpose: 0, level: 0.34, attack: 0.05, release: 0.08, glide: 0.02, vibrato: [4.5, 0.003, 0.45], build: brass(5) };
+
 const heldVoices = {};
 
 function stopHeld(id) {
@@ -398,6 +433,9 @@ const VOICES = {
   oca(arg, t, player) { heldNote('oca', arg, player); },
   vln(arg, t, player) { heldNote('vln', arg, player); },
   wah(arg, t, player) { wah(arg, player); },
+  tpt(arg, t, player) { heldNote('tpt', arg, player); },
+  trb(arg, t, player) { heldNote('trb', arg, player); },
+  tba(arg, t, player) { heldNote('tba', arg, player); },
 };
 
 /** Play one event. kind: instrument id; arg: MIDI note, drum id, [string, midi] or theremin [phase, x, y]. */

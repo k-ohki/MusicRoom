@@ -38,12 +38,12 @@ Music Room: Play Instruments
 Piano, drums, theremin & more
 
 **Promotional text** [170]
-Eleven instruments in one app: tap a piano, bow a violin, blow a soft ocarina or wave your finger across a theremin. Learn tunes in Song Mode and record your own jam.
+Fourteen instruments in one app: tap a piano, bow a violin, blow a soft ocarina or wave your finger across a theremin. Learn tunes in Song Mode and record your own jam.
 
 **Description** [4000]
 Music Room turns your iPhone or iPad into a stage full of instruments. No sign-up, no ads, no internet needed. Just tap and play.
 
-ELEVEN INSTRUMENTS
+FOURTEEN INSTRUMENTS
 • Piano: three octaves with every black key, and you can play chords with several fingers
 • Xylophone: two octaves of bright, colourful wooden bars, with a back row of sharps just like a real one
 • Glockenspiel: silvery bars with a long, shimmering ring, sharps included
@@ -52,6 +52,8 @@ ELEVEN INSTRUMENTS
 • Ocarina: hold a hole for a long, gentle note and slide between holes to glide smoothly
 • Violin: played like the real one. Hold a finger spot with one hand and rub the bowing zone with the other; bow faster for a louder, singing tone
 • Ao Tone: a singing origami penguin. Slide along the stem for the pitch and press its face to open the beak for a funny "wah"
+• Trumpet and tuba: blow a breath pad and hold the real three valves to change the note
+• Trombone: slide left and right for its famous smooth glide
 • Theremin: slide one finger to bend the pitch and volume, like the famous electronic instrument you play without touching
 • Drums: a full kit laid out like the real thing: bass drum, snare, hi-hat, two toms, floor tom, crash and ride
 • Guitar: pick a chord and swipe across the strings to strum
@@ -75,7 +77,7 @@ MADE FOR EVERYONE
 piano,drums,xylophone,kalimba,steel pan,theremin,guitar,glockenspiel,ocarina,violin,music,songs,kids
 
 **What's New** (version 1.0)
-First release. Eleven instruments, Song Mode and a recorder.
+First release. Fourteen instruments, Song Mode and a recorder.
 
 ---
 
@@ -85,15 +87,15 @@ First release. Eleven instruments, Song Mode and a recorder.
 おんがくルーム - 楽器であそぼう
 
 **サブタイトル** [30]
-バイオリン・オカリナ・ドラムなど11種類
+トランペット・バイオリン・ドラムなど14種類
 
 **プロモーションテキスト** [170]
-ピアノを弾いて、ギターをかき鳴らし、バイオリンを弓で弾くように鳴らし、テルミンを指でなぞる。11の楽器がひとつのアプリに。お手本モードで曲を覚えて、録音でセッションも楽しめます。
+ピアノを弾いて、ギターをかき鳴らし、バイオリンを弓で弾くように鳴らし、テルミンを指でなぞる。14の楽器がひとつのアプリに。お手本モードで曲を覚えて、録音でセッションも楽しめます。
 
 **説明** [4000]
 おんがくルームは、iPhone・iPadを楽器いっぱいのステージに変えるアプリです。登録も広告もネット接続もいりません。タップするだけで演奏できます。
 
-11の楽器
+14の楽器
 ・ピアノ：黒鍵つきの3オクターブ。何本の指でも同時に弾けます
 ・木琴：カラフルな木のバーが2オクターブ。本物と同じく奥の段にシャープ（黒鍵にあたる音）つき
 ・鉄琴：キラキラと長く響く銀色のバー。シャープつき
@@ -102,6 +104,8 @@ First release. Eleven instruments, Song Mode and a recorder.
 ・オカリナ：穴を押している間やさしい音が長く鳴り、指をすべらせるとなめらかに音が移ります
 ・バイオリン：本物と同じ弾き方。片手で指板を押さえ、もう片方の手で弓のエリアをこすって鳴らします。速くこするほど大きく響きます
 ・アオトーン：歌う折り紙ペンギン。茎をなぞって音の高さを変え、顔を押すとくちばしが開いて「ワウ」と鳴ります
+・トランペット・チューバ：息のパッドを押して吹き、本物と同じ3本のピストンで音を変えます
+・トロンボーン：スライドを左右に動かして、なめらかに音をつなげます
 ・テルミン：さわらずに演奏する電子楽器。指をすべらせて音の高さと大きさを変えられます
 ・ドラム：本物と同じ並びのドラムセット（バスドラム、スネア、ハイハット、タム2つ、フロアタム、クラッシュ、ライド）
 ・ギター：コードを選んで弦をなぞるとジャーン
@@ -125,7 +129,7 @@ First release. Eleven instruments, Song Mode and a recorder.
 ピアノ,ドラム,木琴,鉄琴,カリンバ,スティールパン,テルミン,ギター,オカリナ,バイオリン,楽器,音楽,子供,演奏,練習,キーボード
 
 **新機能**（バージョン 1.0）
-初回リリース。11の楽器、お手本モード、録音機能を搭載。
+初回リリース。14の楽器、お手本モード、録音機能を搭載。
 
 ---
 

@@ -3,11 +3,12 @@ import { getLang, setLang, onLangChange, t, noteName } from './i18n.js';
 import { play, unlock, suspend, prepare, wake, warmPlucks } from './audio.js';
 import { SONGS } from './songs.js';
 import * as db from './storage.js';
-import { buildInstruments, relabelNotes, showTheremin, showHeld, showWah, NOTES, DRUM_PADS, guitarNotes } from './instruments.js';
+import { buildInstruments, relabelNotes, showTheremin, showHeld, showWah, showBrass, NOTES, DRUM_PADS, guitarNotes } from './instruments.js';
 
 const $ = (s) => document.querySelector(s);
 
-const TABS = ['piano', 'xylo', 'glock', 'kalimba', 'pan', 'oca', 'vln', 'thr', 'wah', 'drum', 'guitar'];
+const TABS = ['piano', 'xylo', 'glock', 'kalimba', 'pan', 'oca', 'vln', 'tpt', 'trb', 'tba', 'thr', 'wah', 'drum', 'guitar'];
+const BRASS = new Set(['tpt', 'trb', 'tba']);
 const SONG_MODE = new Set(['piano', 'xylo', 'glock', 'kalimba', 'pan', 'oca', 'vln']);
 const HELD = new Set(['oca', 'vln']); // notes last while the finger stays down
 
@@ -41,6 +42,7 @@ function hit(kind, arg, live = true, player = 'live') {
   if (kind === 'thr') showTheremin(arg);
   else if (HELD.has(kind)) showHeld(kind, arg);
   else if (kind === 'wah') showWah(arg);
+  else if (BRASS.has(kind)) showBrass(kind, arg);
   else flash(kind, Array.isArray(arg) ? arg[0] : arg);
   if (!live) return;
   if (state.rec.on) {
@@ -159,7 +161,7 @@ function setStatus(key, vars = {}) {
 // Multitrack: each recording becomes a track. While recording a new track, the existing
 // (unmuted) tracks play along, so parts can be layered one at a time.
 const MAX_TRACKS = 8;
-const CONTINUOUS = new Set(['oca', 'vln', 'thr', 'wah']); // events that hold a sound until an 'e' event
+const CONTINUOUS = new Set(['oca', 'vln', 'thr', 'wah', 'tpt', 'trb', 'tba']); // events that hold a sound until an 'e' event
 const trackLength = (tr) => tr.len;
 
 function renderRecorder() {
