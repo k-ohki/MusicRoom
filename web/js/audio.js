@@ -27,9 +27,56 @@ function build() {
   master.gain.value = 0.7;
   master.connect(clip);
   clip.connect(ctx.destination);
+  // Room reverb on a parallel send: the dry sound goes straight out, the reverb only adds a tail.
+  const verb = ctx.createConvolver();
+  verb.buffer = roomImpulse(1.7);
+  const wet = ctx.createGain();
+  wet.gain.value = 0.16;
+  master.connect(verb);
+  verb.connect(wet);
+  wet.connect(clip);
   noiseBuf = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
   const d = noiseBuf.getChannelData(0);
   for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+}
+
+/** A small hall: stereo decaying noise that gets darker as it fades (computed once at start-up). */
+function roomImpulse(seconds) {
+  const sr = ctx.sampleRate;
+  const len = Math.floor(sr * seconds);
+  const pre = Math.floor(sr * 0.012);
+  const ir = ctx.createBuffer(2, len, sr);
+  for (let ch = 0; ch < 2; ch++) {
+    const d = ir.getChannelData(ch);
+    let y = 0;
+    for (let i = pre; i < len; i++) {
+      const t = (i - pre) / sr;
+      const a = 0.85 - 0.7 * (t / seconds); // low-pass that closes over time
+      y += a * ((Math.random() * 2 - 1) - y);
+      d[i] = y * Math.exp((-6.9 * t) / seconds);
+    }
+  }
+  return ir;
+}
+
+/** A stereo panner for one note (-1 left .. 1 right). */
+function panner(x) {
+  const p = ctx.createStereoPanner ? ctx.createStereoPanner() : null;
+  if (!p) return master;
+  p.pan.value = Math.max(-0.8, Math.min(0.8, x));
+  p.connect(master);
+  return p;
+}
+
+let pianoWave = null;
+/** Harmonic recipe for the piano's strings (built once). */
+function pianoTone() {
+  if (!pianoWave) {
+    const amps = [0, 1, 0.52, 0.32, 0.22, 0.15, 0.1, 0.075, 0.05, 0.035, 0.026, 0.02, 0.014, 0.01, 0.007, 0.005];
+    const imag = new Float32Array(amps);
+    pianoWave = ctx.createPeriodicWave(new Float32Array(amps.length), imag);
+  }
+  return pianoWave;
 }
 
 let woken = false;
@@ -84,7 +131,7 @@ function envelope(g, t, peak, attack, decay) {
   g.gain.exponentialRampToValueAtTime(0.0001, t + attack + decay);
 }
 
-function tone(type, freq, peak, decay, t, glideTo) {
+function tone(type, freq, peak, decay, t, glideTo, out = master) {
   const o = ctx.createOscillator();
   const g = ctx.createGain();
   o.type = type;
@@ -92,12 +139,12 @@ function tone(type, freq, peak, decay, t, glideTo) {
   if (glideTo) o.frequency.exponentialRampToValueAtTime(glideTo, t + decay * 0.5);
   envelope(g, t, peak, 0.004, decay);
   o.connect(g);
-  g.connect(master);
+  g.connect(out);
   o.start(t);
   o.stop(t + decay + 0.1);
 }
 
-function noise(t, dur, peak, type, freq, q = 1) {
+function noise(t, dur, peak, type, freq, q = 1, out = master) {
   const s = ctx.createBufferSource();
   s.buffer = noiseBuf;
   const f = ctx.createBiquadFilter();
@@ -108,27 +155,34 @@ function noise(t, dur, peak, type, freq, q = 1) {
   envelope(g, t, peak, 0.002, dur);
   s.connect(f);
   f.connect(g);
-  g.connect(master);
+  g.connect(out);
   s.start(t);
   s.stop(t + dur + 0.1);
 }
 
 // Karplus–Strong plucked string, cached per note.
+// Karplus–Strong string, computed once per note (in idle time after start-up, see warmPlucks).
+// The excitation is a softened noise burst with a pick-position notch, which sounds like a pick
+// on a real string rather than a buzzy saw.
 function makePluck(midi) {
   const sr = ctx.sampleRate;
   let buf = pluckCache.get(midi);
   if (!buf) {
     const n = Math.round(sr / hz(midi));
-    const len = Math.floor(sr * 2.2);
+    const len = Math.floor(sr * 2.4);
     buf = ctx.createBuffer(1, len, sr);
     const out = buf.getChannelData(0);
     const ring = new Float32Array(n);
     for (let i = 0; i < n; i++) ring[i] = Math.random() * 2 - 1;
+    for (let k = 0; k < 2; k++) for (let i = 1; i < n; i++) ring[i] = 0.5 * (ring[i] + ring[i - 1]);
+    const pick = Math.max(1, Math.round(n * 0.13));
+    const ex = ring.map((v, i) => v - ring[(i + pick) % n]);
+    const loss = 0.4985 + Math.min(0.0012, (60 - Math.min(60, midi - 36)) * 0.00002);
     for (let i = 0, p = 0; i < len; i++) {
       const q = (p + 1) % n;
-      const v = ring[p];
+      const v = ex[p];
       out[i] = v;
-      ring[p] = 0.996 * 0.5 * (v + ring[q]);
+      ex[p] = loss * (v + ex[q]);
       p = q;
     }
     pluckCache.set(midi, buf);
@@ -136,18 +190,30 @@ function makePluck(midi) {
   return buf;
 }
 
-function pluck(midi) {
-  const buf = makePluck(midi);
+let guitarBody = null;
+/** Guitar body resonances shared by every string (built once). */
+function body() {
+  if (!guitarBody) {
+    const b1 = ctx.createBiquadFilter();
+    b1.type = 'peaking'; b1.frequency.value = 110; b1.Q.value = 1.2; b1.gain.value = 5;
+    const b2 = ctx.createBiquadFilter();
+    b2.type = 'peaking'; b2.frequency.value = 230; b2.Q.value = 1.4; b2.gain.value = 3;
+    const hs = ctx.createBiquadFilter();
+    hs.type = 'highshelf'; hs.frequency.value = 4500; hs.gain.value = -5;
+    b1.connect(b2); b2.connect(hs); hs.connect(master);
+    guitarBody = b1;
+  }
+  return guitarBody;
+}
+
+function pluck(midi, string) {
   const s = ctx.createBufferSource();
-  s.buffer = buf;
-  const lp = ctx.createBiquadFilter();
-  lp.type = 'lowpass';
-  lp.frequency.value = 3200;
+  s.buffer = makePluck(midi);
   const g = ctx.createGain();
-  g.gain.value = 0.45;
-  s.connect(lp);
-  lp.connect(g);
-  g.connect(master);
+  g.gain.value = 0.5;
+  const p = ctx.createStereoPanner ? ctx.createStereoPanner() : null;
+  s.connect(g);
+  if (p) { p.pan.value = (string - 2.5) * 0.08; g.connect(p); p.connect(body()); } else g.connect(body());
   s.start();
 }
 
@@ -201,7 +267,11 @@ const HELD = {
       bp.type = 'bandpass'; bp.Q.value = 1.5;
       const ng = ctx.createGain();
       ng.gain.value = 0.03;
-      o.connect(lp); o2.connect(lp); lp.connect(body1); body1.connect(body2); body2.connect(out);
+      const body3 = ctx.createBiquadFilter();
+      body3.type = 'peaking'; body3.frequency.value = 460; body3.Q.value = 1.5; body3.gain.value = 3;
+      const body4 = ctx.createBiquadFilter();
+      body4.type = 'peaking'; body4.frequency.value = 4400; body4.Q.value = 2; body4.gain.value = 2;
+      o.connect(lp); o2.connect(lp); lp.connect(body1); body1.connect(body2); body2.connect(body3); body3.connect(body4); body4.connect(out);
       n.connect(bp); bp.connect(ng); ng.connect(out);
       return {
         sources: [o, o2, n],
@@ -410,25 +480,102 @@ function wah([phase, a], player) {
   v.lg.gain.setTargetAtTime(f * 0.006, now + 0.3, 0.2);
 }
 
+// Metallic cymbal tone: six square waves at inharmonic ratios, band-passed (the classic way to
+// get a real hi-hat / cymbal shimmer from oscillators).
+const METAL = [2, 3, 4.16, 5.43, 6.79, 8.21].map((r) => r * 40);
+function metal(t, dur, peak, hp) {
+  const bp = ctx.createBiquadFilter();
+  bp.type = 'bandpass'; bp.frequency.value = 10000; bp.Q.value = 0.6;
+  const hi = ctx.createBiquadFilter();
+  hi.type = 'highpass'; hi.frequency.value = hp;
+  const g = ctx.createGain();
+  envelope(g, t, peak, 0.001, dur);
+  bp.connect(hi); hi.connect(g); g.connect(master);
+  METAL.forEach((f) => {
+    const o = ctx.createOscillator();
+    o.type = 'square'; o.frequency.value = f;
+    o.connect(bp); o.start(t); o.stop(t + dur + 0.05);
+  });
+}
+
+function drumTone(t, from, to, peak, dur) {
+  const o = ctx.createOscillator();
+  const g = ctx.createGain();
+  o.frequency.setValueAtTime(from, t);
+  o.frequency.exponentialRampToValueAtTime(to, t + Math.min(0.12, dur * 0.4));
+  envelope(g, t, peak, 0.002, dur);
+  o.connect(g); g.connect(master);
+  o.start(t); o.stop(t + dur + 0.05);
+}
+
 const DRUMS = {
-  kick: (t) => tone('sine', 160, 1, 0.45, t, 40),
-  snare: (t) => { noise(t, 0.18, 0.6, 'highpass', 1200); tone('triangle', 190, 0.35, 0.1, t); },
-  hat: (t) => noise(t, 0.05, 0.4, 'highpass', 8000),
-  tom1: (t) => tone('sine', 300, 0.8, 0.35, t, 170),
-  tom2: (t) => tone('sine', 230, 0.8, 0.4, t, 120),
-  ftom: (t) => tone('sine', 150, 0.9, 0.55, t, 80),
-  crash: (t) => noise(t, 1.4, 0.35, 'highpass', 5000),
-  ride: (t) => { noise(t, 1.1, 0.16, 'highpass', 6500); tone('sine', 820, 0.12, 1.0, t); tone('triangle', 1230, 0.05, 0.6, t); },
+  kick: (t) => { drumTone(t, 150, 46, 1, 0.5); noise(t, 0.012, 0.35, 'lowpass', 3500); },
+  snare: (t) => {
+    tone('triangle', 185, 0.3, 0.12, t); tone('triangle', 330, 0.16, 0.08, t);
+    noise(t, 0.22, 0.5, 'highpass', 1800); noise(t, 0.08, 0.3, 'bandpass', 4000, 0.8);
+  },
+  hat: (t) => metal(t, 0.06, 0.32, 7000),
+  tom1: (t) => { drumTone(t, 290, 180, 0.8, 0.42); noise(t, 0.03, 0.12, 'bandpass', 1500); },
+  tom2: (t) => { drumTone(t, 215, 140, 0.85, 0.5); noise(t, 0.03, 0.12, 'bandpass', 1200); },
+  ftom: (t) => { drumTone(t, 145, 88, 0.95, 0.65); noise(t, 0.03, 0.12, 'bandpass', 900); },
+  crash: (t) => { metal(t, 1.6, 0.2, 5000); noise(t, 1.5, 0.16, 'highpass', 6000); },
+  ride: (t) => { metal(t, 1.2, 0.1, 6000); tone('sine', 1230, 0.1, 0.9, t); tone('sine', 1840, 0.05, 0.6, t); noise(t, 0.6, 0.05, 'highpass', 8000); },
 };
 
+const pan = (m) => (m - 66) / 36; // low notes left, high notes right, like sitting at the instrument
+
 const VOICES = {
-  piano(m, t) { const f = hz(m); tone('triangle', f, 0.45, 1.8, t); tone('sine', f * 2, 0.14, 0.9, t); tone('sine', f * 3, 0.05, 0.4, t); },
-  xylo(m, t) { const f = hz(m + 12); tone('sine', f, 0.55, 0.8, t); tone('sine', f * 3.98, 0.12, 0.12, t); tone('sine', f * 9.9, 0.04, 0.05, t); },
-  glock(m, t) { const f = hz(m + 24); tone('sine', f, 0.38, 2.6, t); tone('sine', f * 2.76, 0.1, 0.9, t); tone('sine', f * 5.4, 0.05, 0.3, t); tone('triangle', f, 0.06, 0.02, t); },
-  kalimba(m, t) { const f = hz(m); tone('sine', f, 0.5, 1.4, t); tone('sine', f * 5.95, 0.07, 0.08, t); tone('triangle', f * 2, 0.05, 0.2, t); },
-  pan(m, t) { const f = hz(m); tone('sine', f, 0.38, 1.5, t); tone('sine', f * 2, 0.22, 0.9, t); tone('sine', f * 3, 0.08, 0.35, t); tone('triangle', f * 4, 0.03, 0.1, t); },
+  // Piano: two slightly detuned strings with a piano harmonic recipe, a hammer knock, and a tone that
+  // is bright at the strike and mellows as it rings (low notes ring longer).
+  piano(m, t) {
+    const f = hz(m);
+    const out = panner(pan(m));
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass'; lp.Q.value = 0.4;
+    lp.frequency.setValueAtTime(Math.min(14000, f * 16), t);
+    lp.frequency.setTargetAtTime(Math.max(700, f * 3), t + 0.02, 0.5);
+    const ring = Math.max(1.4, Math.min(5, 5.2 - (m - 40) * 0.07));
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.4, t + 0.003);
+    g.gain.setTargetAtTime(0.16, t + 0.003, 0.15);
+    g.gain.setTargetAtTime(0.0001, t + 0.35, ring / 4);
+    lp.connect(g); g.connect(out);
+    [-2, 2.5].forEach((cents) => {
+      const o = ctx.createOscillator();
+      o.setPeriodicWave(pianoTone());
+      o.frequency.value = f; o.detune.value = cents;
+      o.connect(lp); o.start(t); o.stop(t + ring + 0.4);
+    });
+    noise(t, 0.025, 0.1, 'bandpass', Math.min(5000, f * 4), 1, out);
+  },
+  // Xylophone: the bar's fundamental plus its tuned 3rd harmonic, and the click of a hard mallet.
+  xylo(m, t) {
+    const f = hz(m + 12);
+    const out = panner(pan(m));
+    tone('sine', f, 0.5, 0.75, t, 0, out); tone('sine', f * 3, 0.16, 0.18, t, 0, out); tone('sine', f * 6.3, 0.04, 0.05, t, 0, out);
+    noise(t, 0.012, 0.18, 'highpass', 2500, 1, out);
+  },
+  glock(m, t) {
+    const f = hz(m + 24);
+    const out = panner(pan(m));
+    tone('sine', f, 0.36, 2.6, t, 0, out); tone('sine', f * 2.76, 0.1, 0.9, t, 0, out); tone('sine', f * 5.4, 0.05, 0.3, t, 0, out);
+    noise(t, 0.008, 0.08, 'highpass', 6000, 1, out);
+  },
+  kalimba(m, t) {
+    const f = hz(m);
+    const out = panner(pan(m) * 0.6);
+    tone('sine', f, 0.48, 1.5, t, 0, out); tone('sine', f * 5.95, 0.07, 0.08, t, 0, out); tone('triangle', f * 2, 0.05, 0.25, t, 0, out);
+    noise(t, 0.01, 0.06, 'bandpass', 2500, 2, out);
+  },
+  pan(m, t) {
+    const f = hz(m);
+    const out = panner(pan(m) * 0.6);
+    tone('sine', f, 0.36, 1.6, t, 0, out); tone('sine', f * 2.002, 0.22, 1.0, t, 0, out); tone('sine', f * 3.01, 0.08, 0.4, t, 0, out); tone('triangle', f * 4, 0.03, 0.1, t, 0, out);
+    noise(t, 0.01, 0.05, 'bandpass', 3000, 1.5, out);
+  },
   drum(id, t) { DRUMS[id]?.(t); },
-  guitar([, m]) { pluck(m); },
+  guitar([i, m]) { pluck(m, i); },
   thr(arg, t, player) { theremin(arg, player); },
   oca(arg, t, player) { heldNote('oca', arg, player); },
   vln(arg, t, player) { heldNote('vln', arg, player); },

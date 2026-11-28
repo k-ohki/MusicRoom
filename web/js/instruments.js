@@ -33,10 +33,8 @@ export const CHORDS = {
 };
 
 // Note sets per instrument, ascending (used by the hardware-keyboard mapping).
-const PIANO = range(48, 84);
-const WHITES = PIANO.filter(isNatural);
-const BLACKS = PIANO.filter((m) => !isNatural(m));
-const BARS = WHITES.filter((m) => m >= 60); // C4..C6, 15 natural bars (+10 sharps)
+const WHITES = range(48, 84).filter(isNatural); // theremin markings C3..C6
+const BARS = WHITES.filter((m) => m >= 60); // default xylophone / glockenspiel naturals C4..C6 (keyboard keys)
 const KALIMBA = range(60, 88).filter(isNatural); // C4..E6, 17 tines
 const PAN_OUTER = [60, 67, 62, 69, 64, 71, 65, 72];
 const PAN_INNER = [74, 79, 76, 81, 77, 83];
@@ -91,52 +89,76 @@ function bindPlayable(hit) {
   addEventListener('pointercancel', lift);
 }
 
-const PIANO_PREF = 'musicroom.piano';
-const loadPianoPref = () => {
-  try { return JSON.parse(localStorage.getItem(PIANO_PREF)) || {}; } catch { return {}; }
+// ---------------------------------------------------------------- key size and range
+// Piano, xylophone and glockenspiel share one control: "Auto" fits the default range to the screen;
+// a smaller key width adds notes on both sides (that is why you'd shrink keys), a larger one scrolls.
+const naturalsIn = (lo, hi) => range(lo, hi).filter(isNatural);
+const loadPref = (key) => {
+  try { return JSON.parse(localStorage.getItem(key)) || {}; } catch { return {}; }
 };
-const savePianoPref = (p) => {
-  try { localStorage.setItem(PIANO_PREF, JSON.stringify(p)); } catch { /* ignore */ }
+const savePref = (key, p) => {
+  try { localStorage.setItem(key, JSON.stringify(p)); } catch { /* ignore */ }
 };
+let rebuildHook = () => {};
+/** Called after a keyboard was rebuilt with a new range (Song Mode re-marks the next key). */
+export const onKeysRebuilt = (fn) => { rebuildHook = fn; };
 
-function buildPiano() {
-  const w = 100 / WHITES.length;
-  $('#piano').innerHTML =
-    WHITES.map((m) => `<div class="wk${m === 60 ? ' c4' : ''}" data-k="piano" data-a="${m}">${label(m, m % 12 === 0)}</div>`).join('') +
-    BLACKS.map((m) => {
-      const left = (WHITES.indexOf(m - 1) + 1) * w - w * 0.31;
-      return `<div class="bk" data-k="piano" data-a="${m}" style="width:${w * 0.62}%;left:${left}%"></div>`;
-    }).join('');
-
-  // Key width (Auto = fit the screen, or a fixed size per white key) and Lock.
-  const piano = $('#piano');
-  const scroller = $('#pscroll');
-  const nav = $('#pnav');
-  const slider = $('#kw');
-  const autoBtn = $('#kwAuto');
-  const lockBtn = $('#lock');
-  const pref = { kw: null, locked: false, scroll: null, ...loadPianoPref() };
+/**
+ * @param o.kind      'piano' | 'xylo' | 'glock'
+ * @param o.view      the instrument's <section>
+ * @param o.box       the element holding the keys (gets a pixel width in custom mode)
+ * @param o.all       every natural note this instrument can have, low to high
+ * @param o.def       [lo, hi] default range (always kept inside the range shown)
+ * @param o.render    (naturals) => void, rebuilds the keys for these natural notes
+ */
+function keySize(o) {
+  const scroller = o.view.querySelector('.pscroll');
+  const row = o.view.querySelector('.prow');
+  const nav = row.querySelector('.pnav');
+  const slider = row.querySelector('.kwr');
+  const autoBtn = row.querySelector('.kwauto');
+  const lockBtn = row.querySelector('.lock');
+  const key = `musicroom.size.${o.kind}`;
+  const pref = { kw: null, locked: false, scroll: null, ...loadPref(key), ...(o.kind === 'piano' ? loadPref('musicroom.piano') : {}) };
+  const defStart = o.all.indexOf(o.def[0]);
+  const defCount = o.all.indexOf(o.def[1]) - defStart + 1;
+  let shown = '';
   let placed = false;
 
-  const fit = () => {
-    if (!scroller.clientWidth) return;
+  const layout = () => {
+    const cs = getComputedStyle(scroller);
+    const avail = scroller.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) - 2;
+    if (avail <= 0) return;
+    let count = defCount;
+    if (pref.kw) count = Math.min(o.all.length, Math.max(defCount, Math.floor(avail / pref.kw)));
+    // Grow evenly around the default range, staying inside the instrument's limits.
+    const start = Math.min(o.all.length - count, Math.max(0, defStart - Math.floor((count - defCount) / 2)));
+    const notes = o.all.slice(start, start + count);
+    const id = notes.join(',');
+    const mid = (scroller.scrollLeft + scroller.clientWidth / 2) / (scroller.scrollWidth || 1);
+    if (id !== shown) {
+      shown = id;
+      o.render(notes);
+      relabelNotes();
+      rebuildHook(o.kind);
+    }
+    o.box.classList.toggle('custom', Boolean(pref.kw));
+    o.box.style.width = pref.kw ? `${count * pref.kw}px` : '';
     nav.hidden = scroller.scrollWidth <= scroller.clientWidth + 2;
-    if (!pref.kw) slider.value = Math.round($('.wk').getBoundingClientRect().width + 2);
+    if (!pref.kw) slider.value = Math.round(o.box.getBoundingClientRect().width / count);
     if (!placed) {
       placed = true;
-      scroller.scrollLeft = pref.scroll ?? $('.wk.c4').offsetLeft - 8;
+      const c4 = o.box.querySelector('[data-a="60"]');
+      scroller.scrollLeft = pref.scroll ?? (c4 ? c4.offsetLeft - 8 : 0);
+    } else if (!pref.locked) {
+      scroller.scrollLeft = mid * scroller.scrollWidth - scroller.clientWidth / 2;
     }
   };
   const setWidth = (kw) => {
-    // Keep the note in the middle of the view where it is while resizing.
-    const mid = (scroller.scrollLeft + scroller.clientWidth / 2) / (scroller.scrollWidth || 1);
     pref.kw = kw;
-    piano.classList.toggle('custom', Boolean(kw));
-    if (kw) piano.style.setProperty('--kw', `${kw}px`);
-    scroller.scrollLeft = mid * scroller.scrollWidth - scroller.clientWidth / 2;
     autoBtn.setAttribute('aria-pressed', String(!kw));
-    fit();
-    savePianoPref(pref);
+    layout();
+    savePref(key, pref);
   };
   const setLocked = (locked, remember = true) => {
     pref.locked = locked;
@@ -146,38 +168,50 @@ function buildPiano() {
     lockBtn.textContent = t(lockBtn.dataset.i);
     [slider, autoBtn, ...nav.querySelectorAll('button')].forEach((el) => { el.disabled = locked; });
     scroller.classList.toggle('locked', locked);
-    savePianoPref(pref);
+    savePref(key, pref);
   };
 
-  new ResizeObserver(fit).observe(scroller);
+  new ResizeObserver(layout).observe(scroller);
   slider.addEventListener('input', () => setWidth(Number(slider.value)));
   autoBtn.addEventListener('click', () => setWidth(null));
   lockBtn.addEventListener('click', () => setLocked(!pref.locked));
   nav.addEventListener('click', (e) => {
     const b = e.target.closest('[data-d]');
-    if (b) scroller.scrollBy({ left: Number(b.dataset.d) * $('.wk').offsetWidth * 7, behavior: 'smooth' });
+    if (b) scroller.scrollBy({ left: Number(b.dataset.d) * scroller.clientWidth * 0.6, behavior: 'smooth' });
   });
   let saveTimer;
   scroller.addEventListener('scroll', () => {
     if (pref.locked) return;
     clearTimeout(saveTimer);
-    saveTimer = setTimeout(() => { pref.scroll = scroller.scrollLeft; savePianoPref(pref); }, 200);
+    saveTimer = setTimeout(() => { pref.scroll = scroller.scrollLeft; savePref(key, pref); }, 200);
   });
-
-  setWidth(pref.kw || null);
+  autoBtn.setAttribute('aria-pressed', String(!pref.kw));
   setLocked(Boolean(pref.locked), false);
+}
+
+// Piano: up to the full 88 keys (A0–C8); C3–C6 by default.
+const PIANO_ALL = naturalsIn(21, 108);
+function renderPiano(whites) {
+  const lo = whites[0];
+  const hi = whites[whites.length - 1];
+  const blacks = range(lo, hi).filter((m) => !isNatural(m));
+  const w = 100 / whites.length;
+  $('#piano').innerHTML =
+    whites.map((m) => `<div class="wk${m === 60 ? ' c4' : ''}" data-k="piano" data-a="${m}">${label(m, m % 12 === 0)}</div>`).join('') +
+    blacks.map((m) => {
+      const left = (whites.indexOf(m - 1) + 1) * w - w * 0.31;
+      return `<div class="bk" data-k="piano" data-a="${m}" style="width:${w * 0.62}%;left:${left}%"></div>`;
+    }).join('');
+}
+
+function buildPiano() {
+  keySize({ kind: 'piano', view: $('#v-piano'), box: $('#piano'), all: PIANO_ALL, def: [48, 84], render: renderPiano });
 }
 
 // Xylophone / glockenspiel layout. Playability first: naturals in the front row, and the sharps
 // float right above them, overlapping their top ends like a piano's black keys.
 // The naturals rest on two rails under their vibration nodes (22.4% in from each end).
-const NAT_COUNT = BARS.length; // C4..C6
-const SLOT = 100 / NAT_COUNT;
 const NAT_CENTER = 64;
-const natHeight = (i) => 66 - i * 1.3;
-const natTop = (i) => NAT_CENTER - natHeight(i) / 2;
-const SHARPS = range(60, 84).filter((m) => !isNatural(m));
-const sharpSlot = (m) => BARS.indexOf(m - 1); // the natural just below it
 const SHARP_H = 36;
 const SHARP_OVERLAP = 9; // how far a sharp reaches down over the naturals' tops
 
@@ -191,25 +225,33 @@ function railPair(x0, x1, center, h0, h1, fill) {
   }).join('');
 }
 
-function barSet(kind, cls) {
+function barSet(kind, cls, naturals) {
+  const n = naturals.length;
+  const slot = 100 / n;
+  const step = Math.min(1.3, 30 / Math.max(1, n - 1)); // bars get shorter to the right, never too short
+  const natHeight = (i) => 66 - i * step;
+  const natTop = (i) => NAT_CENTER - natHeight(i) / 2;
+  const sharps = range(naturals[0], naturals[n - 1]).filter((m) => !isNatural(m));
   const fill = kind === 'glock' ? '#c0392b' : '#9a5f2a';
   const railsSvg = `<svg class="rails" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">`
-    + railPair(SLOT * 0.3, 100 - SLOT * 0.3, NAT_CENTER, natHeight(0), natHeight(NAT_COUNT - 1), fill)
-    + '</svg>';
-  const nat = BARS.map((m, i) =>
-    `<div class="bar ${cls}" data-k="${kind}" data-a="${m}" style="--h:${(i * 360) / NAT_COUNT};left:${i * SLOT + SLOT * 0.06}%;width:${SLOT * 0.88}%;top:${natTop(i)}%;height:${natHeight(i)}%">${label(m)}</div>`).join('');
-  const sharp = SHARPS.map((m) => {
-    const j = sharpSlot(m);
-    // sit over the shorter (right-hand) of the two neighbouring naturals
-    const bottom = natTop(j + 1) + SHARP_OVERLAP;
-    return `<div class="bar ${cls} sharp" data-k="${kind}" data-a="${m}" style="--h:${(j * 360) / NAT_COUNT};left:${(j + 1) * SLOT - SLOT * 0.4}%;width:${SLOT * 0.8}%;top:${bottom - SHARP_H}%;height:${SHARP_H}%">${label(m)}</div>`;
+    + railPair(slot * 0.3, 100 - slot * 0.3, NAT_CENTER, natHeight(0), natHeight(n - 1), fill) + '</svg>';
+  const nat = naturals.map((m, i) =>
+    `<div class="bar ${cls}" data-k="${kind}" data-a="${m}" style="--h:${(i * 360) / n};left:${i * slot + slot * 0.06}%;width:${slot * 0.88}%;top:${natTop(i)}%;height:${natHeight(i)}%">${label(m)}</div>`).join('');
+  const sharp = sharps.map((m) => {
+    const j = naturals.indexOf(m - 1);
+    const bottom = natTop(j + 1) + SHARP_OVERLAP; // over the shorter neighbour
+    return `<div class="bar ${cls} sharp" data-k="${kind}" data-a="${m}" style="--h:${(j * 360) / n};left:${(j + 1) * slot - slot * 0.4}%;width:${slot * 0.8}%;top:${bottom - SHARP_H}%;height:${SHARP_H}%">${label(m)}</div>`;
   }).join('');
   return `<div class="barea">${railsSvg}${nat}${sharp}</div>`;
 }
 
+// Xylophone: up to C3–C7 (sounding an octave higher); glockenspiel: up to F3–C6 (sounding two
+// octaves higher, as on the real instrument). Both default to C4–C6.
 function buildBars() {
-  $('#xylo').innerHTML = barSet('xylo', 'wood');
-  $('#glock').innerHTML = barSet('glock', 'metal');
+  keySize({ kind: 'xylo', view: $('#v-xylo'), box: $('#xylo'), all: naturalsIn(48, 96), def: [60, 84],
+    render: (notes) => { $('#xylo').innerHTML = barSet('xylo', 'wood', notes); } });
+  keySize({ kind: 'glock', view: $('#v-glock'), box: $('#glock'), all: naturalsIn(53, 84), def: [60, 84],
+    render: (notes) => { $('#glock').innerHTML = barSet('glock', 'metal', notes); } });
 }
 
 function buildKalimba() {

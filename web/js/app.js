@@ -3,7 +3,7 @@ import { getLang, setLang, onLangChange, t, noteName } from './i18n.js';
 import { play, unlock, suspend, prepare, wake, warmPlucks } from './audio.js';
 import { SONGS } from './songs.js';
 import * as db from './storage.js';
-import { buildInstruments, relabelNotes, showTheremin, showHeld, showWah, showBrass, NOTES, DRUM_PADS, guitarNotes } from './instruments.js';
+import { buildInstruments, onKeysRebuilt, relabelNotes, showTheremin, showHeld, showWah, showBrass, NOTES, DRUM_PADS, guitarNotes } from './instruments.js';
 
 const $ = (s) => document.querySelector(s);
 
@@ -85,8 +85,8 @@ function markNext() {
   const el = document.querySelector(`[data-k="${state.cur}"][data-a="${g.notes[g.i]}"]`);
   if (!el) return;
   el.classList.add('next');
-  const sc = $('#pscroll');
-  if (state.cur === 'piano' && !sc.classList.contains('locked') && sc.scrollWidth > sc.clientWidth) {
+  const sc = el.closest('.pscroll');
+  if (sc && !sc.classList.contains('locked') && sc.scrollWidth > sc.clientWidth) {
     const l = el.offsetLeft;
     if (l < sc.scrollLeft || l + el.offsetWidth > sc.scrollLeft + sc.clientWidth) {
       sc.scrollTo({ left: l - sc.clientWidth / 2, behavior: 'smooth' });
@@ -333,6 +333,7 @@ function onKey(e) {
 }
 
 // ---------- start-up ----------
+onKeysRebuilt((kind) => { if (kind === state.cur) markNext(); });
 const { guitar } = buildInstruments(hit);
 
 $('#tabs').addEventListener('click', (e) => {

@@ -30,11 +30,11 @@
     <section class="view" id="v-piano">
       <div class="prow">
         <div class="kwrow">
-          <label class="kw"><span data-i="key_width"></span><input type="range" id="kw" min="24" max="90" step="2"></label>
-          <button type="button" class="oct" id="kwAuto" data-i="auto" aria-pressed="true"></button>
-          <button type="button" class="oct lock" id="lock" data-i="lock" aria-pressed="false"></button>
+          <label class="kw"><span data-i="key_width"></span><input type="range" class="kwr" min="12" max="90" step="2"></label>
+          <button type="button" class="oct kwauto" data-i="auto" aria-pressed="true"></button>
+          <button type="button" class="oct lock" data-i="lock" aria-pressed="false"></button>
         </div>
-        <div class="pnav" id="pnav">
+        <div class="pnav">
           <button type="button" class="oct" data-d="-1" data-i="lower"></button>
           <button type="button" class="oct" data-d="1" data-i="higher"></button>
         </div>
@@ -42,10 +42,32 @@
       <div class="pscroll" id="pscroll"><div class="piano" id="piano"></div></div>
     </section>
     <section class="view" id="v-xylo">
-      <div class="bars" id="xylo"></div>
+      <div class="prow">
+        <div class="kwrow">
+          <label class="kw"><span data-i="key_width"></span><input type="range" class="kwr" min="12" max="90" step="2"></label>
+          <button type="button" class="oct kwauto" data-i="auto" aria-pressed="true"></button>
+          <button type="button" class="oct lock" data-i="lock" aria-pressed="false"></button>
+        </div>
+        <div class="pnav">
+          <button type="button" class="oct" data-d="-1" data-i="lower"></button>
+          <button type="button" class="oct" data-d="1" data-i="higher"></button>
+        </div>
+      </div>
+      <div class="pscroll"><div class="bars" id="xylo"></div></div>
     </section>
     <section class="view" id="v-glock">
-      <div class="bars glock" id="glock"></div>
+      <div class="prow">
+        <div class="kwrow">
+          <label class="kw"><span data-i="key_width"></span><input type="range" class="kwr" min="12" max="90" step="2"></label>
+          <button type="button" class="oct kwauto" data-i="auto" aria-pressed="true"></button>
+          <button type="button" class="oct lock" data-i="lock" aria-pressed="false"></button>
+        </div>
+        <div class="pnav">
+          <button type="button" class="oct" data-d="-1" data-i="lower"></button>
+          <button type="button" class="oct" data-d="1" data-i="higher"></button>
+        </div>
+      </div>
+      <div class="pscroll"><div class="bars glock" id="glock"></div></div>
     </section>
     <section class="view" id="v-kalimba">
       <div class="kal"><div class="tines" id="tines"></div></div>
