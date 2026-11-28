@@ -328,7 +328,7 @@ function onKey(e) {
   } else if (cur === 'drum' && DRUM_KEYS.includes(key)) hit('drum', DRUM_PADS[DRUM_KEYS.indexOf(key)][0]);
   else if (cur === 'guitar') {
     if (key === ' ') { e.preventDefault(); guitar.strum(); }
-    else if (/^[1-6]$/.test(key)) guitar.setChord(guitar.chordNames[Number(key) - 1]);
+    else if (/^[1-9]$/.test(key)) guitar.pick(Number(key) - 1);
   }
 }
 

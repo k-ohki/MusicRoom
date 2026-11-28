@@ -4,7 +4,7 @@ const CACHE = 'musicroom-__BUILD__';
 const SHELL = [
   './', 'index.html', 'manifest.webmanifest',
   'css/style.css',
-  'js/app.js', 'js/art.js', 'js/audio.js', 'js/i18n.js', 'js/instruments.js', 'js/songs.js', 'js/storage.js',
+  'js/app.js', 'js/art.js', 'js/audio.js', 'js/chords.js', 'js/i18n.js', 'js/instruments.js', 'js/songs.js', 'js/storage.js',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png', 'icons/apple-touch-icon.png', 'icons/favicon-32.png',
 ];
 

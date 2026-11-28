@@ -1,7 +1,8 @@
 // Builds each instrument's DOM and its touch handling.
 // Note labels carry data-n (a MIDI number) so they can be relabeled when the language changes.
 import { isNatural, noteName, t } from './i18n.js';
-import { thereminFreq, wahMidi } from './audio.js';
+import { thereminFreq, wahMidi, warmPlucks } from './audio.js';
+import { ROOTS, TYPES, chordNotes, diagramSVG } from './chords.js';
 import { guitarSVG, GUITAR_VIEW, violinSVG, VIOLIN_VIEW, VLN_Y, BOW_ZONE, wahSVG, WAH_VIEW, STEM, HEAD, trumpetSVG, tubaSVG, tromboneSVG, TRB, BRASS_DEFS, BRASS_VIEW, BRASS_VIEW_LAND, LANDSCAPE, ocarinaSVG, OCARINA_VIEW, thereminSVG, DRUM_ART, DRUM_DEFS, responsiveViewBox } from './art.js';
 
 const $ = (s) => document.querySelector(s);
@@ -20,17 +21,10 @@ export const DRUM_PADS = [
   ['ride', 'cym', [80, 22, 24], [75, 13, 34]],
 ];
 
-/** Every note the guitar can play (for pre-computing its sounds). */
-export const guitarNotes = () => [...new Set(Object.values(CHORDS).flat().filter((m) => m != null))];
-
-export const CHORDS = {
-  C: [null, 48, 52, 55, 60, 64],
-  G: [43, 47, 50, 55, 59, 67],
-  Am: [null, 45, 52, 57, 60, 64],
-  F: [41, 48, 53, 57, 60, 65],
-  D: [null, null, 50, 57, 62, 66],
-  Em: [40, 47, 52, 55, 59, 64],
-};
+const DEFAULT_PALETTE = ['C', 'G', 'Am', 'F', 'D', 'Em'];
+const splitChord = (name) => { const m = /^([A-G][#b]?)(.*)$/.exec(name); return { root: ROOTS.indexOf(m[1]), type: m[2] }; };
+/** Notes of the default chords, pre-computed after start-up so the first strum has no hiccup. */
+export const guitarNotes = () => [...new Set(DEFAULT_PALETTE.flatMap((c) => { const { root, type } = splitChord(c); return chordNotes(root, type); }).filter((m) => m != null))];
 
 // Note sets per instrument, ascending (used by the hardware-keyboard mapping).
 const WHITES = range(48, 84).filter(isNatural); // theremin markings C3..C6
@@ -327,32 +321,65 @@ export function showTheremin([phase, x, y]) {
   note.textContent = noteName(midi);
 }
 
+/**
+ * Guitar: any chord (12 roots x 12 types) with a capo. "My chords" is a row of chords for the song
+ * you're playing, so switching while strumming is one tap; the chord table (tap the chord name)
+ * shows the fingering and adds chords to the row. Long-press a chord in the row to remove it.
+ */
 function buildGuitar(hit) {
-  let chord = 'C';
   const box = $('#gtr');
   box.innerHTML = guitarSVG();
   responsiveViewBox(box.querySelector('svg'), GUITAR_VIEW.wide, GUITAR_VIEW.narrow);
   const strings = [...box.querySelectorAll('.str')];
+  const pref = { palette: DEFAULT_PALETTE, capo: 0, chord: 'C', ...loadPref('musicroom.guitar') };
+  let notes = [];
 
-  $('#chords').innerHTML =
-    Object.keys(CHORDS).map((c) => `<button type="button" data-c="${c}">${c}</button>`).join('') +
-    '<button type="button" class="strum" data-strum data-i="strum"></button>';
+  const ctl = $('#chords');
+  ctl.innerHTML = `
+    <div class="cbar">
+      <div class="palette" id="palette"></div>
+      <button type="button" class="cname" id="cname" aria-expanded="false" aria-controls="cpanel"></button>
+      <button type="button" class="strum" data-strum data-i="strum"></button>
+      <span class="capo"><span data-i="capo"></span><button type="button" data-capo="-1" aria-label="-">−</button><b id="capoN"></b><button type="button" data-capo="1" aria-label="+">＋</button></span>
+    </div>
+    <div class="cpanel" id="cpanel" hidden>
+      <div class="cdiag" id="cdiag"></div>
+      <div class="cpick">
+        <div class="croots">${ROOTS.map((r, i) => `<button type="button" data-root="${i}">${r.replace('#', '♯').replace('b', '♭')}</button>`).join('')}</div>
+        <div class="ctypes">${TYPES.map((tp) => `<button type="button" data-type="${tp}">${tp || 'M'}</button>`).join('')}</div>
+        <div class="cact"><button type="button" class="cadd" data-add></button></div>
+      </div>
+    </div>`;
 
-  const relabel = () => strings.forEach((s, i) => {
-    const m = CHORDS[chord][i];
-    s.classList.toggle('mute', m == null);
-  });
-  const setChord = (c) => {
-    chord = c;
-    document.querySelectorAll('#chords [data-c]').forEach((b) => b.classList.toggle('sel', b.dataset.c === c));
-    relabel();
+  const pretty = (name) => name.replace('#', '♯').replace(/^([A-G])b/, '$1♭');
+  const renderPalette = () => {
+    $('#palette').innerHTML = pref.palette.map((c, i) =>
+      `<button type="button" data-c="${c}" class="${c === pref.chord ? 'sel' : ''}" title="${i < 9 ? i + 1 : ''}">${pretty(c)}</button>`).join('');
+    const inPalette = pref.palette.includes(pref.chord);
+    const add = ctl.querySelector('[data-add]');
+    add.dataset.i = inPalette ? 'chord_remove' : 'chord_add';
+    add.textContent = t(add.dataset.i);
+  };
+  const setChord = (name) => {
+    pref.chord = name;
+    const { root, type } = splitChord(name);
+    notes = chordNotes(root, type, pref.capo);
+    strings.forEach((s, i) => s.classList.toggle('mute', notes[i] == null));
+    $('#cname').textContent = pretty(name);
+    $('#capoN').textContent = pref.capo;
+    $('#cdiag').innerHTML = diagramSVG(root, type);
+    ctl.querySelectorAll('[data-root]').forEach((b) => b.classList.toggle('sel', Number(b.dataset.root) === root));
+    ctl.querySelectorAll('[data-type]').forEach((b) => b.classList.toggle('sel', b.dataset.type === type));
+    renderPalette();
+    warmPlucks(notes.filter((m) => m != null));
+    savePref('musicroom.guitar', pref);
   };
   const pluckString = (i) => {
-    const m = CHORDS[chord][i];
+    const m = notes[i];
     if (m == null) hit('guitar-mute', i);
     else hit('guitar', [i, m]);
   };
-  const strum = () => CHORDS[chord].forEach((_, i) => setTimeout(() => pluckString(i), i * 22));
+  const strum = () => notes.forEach((_, i) => setTimeout(() => pluckString(i), i * 22));
 
   // Swipe across strings: pluck every string the finger crosses.
   let lastY = null;
@@ -373,14 +400,49 @@ function buildGuitar(hit) {
     lastY = y;
   });
   ['pointerup', 'pointercancel', 'lostpointercapture'].forEach((ev) => box.addEventListener(ev, () => { lastY = null; }));
-  $('#chords').addEventListener('click', (e) => {
+
+  // Long-press a chord in "my chords" to remove it.
+  let pressTimer = 0;
+  let longPressed = false;
+  ctl.addEventListener('pointerdown', (e) => {
+    const chip = e.target.closest('#palette [data-c]');
+    if (!chip) return;
+    longPressed = false;
+    pressTimer = setTimeout(() => {
+      longPressed = true;
+      pref.palette = pref.palette.filter((c) => c !== chip.dataset.c);
+      setChord(pref.chord);
+    }, 550);
+  });
+  ['pointerup', 'pointerleave', 'pointercancel'].forEach((ev) => ctl.addEventListener(ev, () => clearTimeout(pressTimer)));
+  ctl.addEventListener('click', (e) => {
     const b = e.target.closest('button');
     if (!b) return;
-    if (b.hasAttribute('data-strum')) strum(); else setChord(b.dataset.c);
+    const { root, type } = splitChord(pref.chord);
+    if (b.hasAttribute('data-strum')) strum();
+    else if (b.dataset.c != null) { if (!longPressed) setChord(b.dataset.c); }
+    else if (b.id === 'cname') {
+      const panel = $('#cpanel');
+      panel.hidden = !panel.hidden;
+      b.setAttribute('aria-expanded', String(!panel.hidden));
+    } else if (b.dataset.root != null) setChord(ROOTS[Number(b.dataset.root)] + type);
+    else if (b.dataset.type != null) setChord(ROOTS[root] + b.dataset.type);
+    else if (b.dataset.capo != null) { pref.capo = Math.min(9, Math.max(0, pref.capo + Number(b.dataset.capo))); setChord(pref.chord); }
+    else if (b.hasAttribute('data-add')) {
+      pref.palette = pref.palette.includes(pref.chord)
+        ? pref.palette.filter((c) => c !== pref.chord)
+        : [...pref.palette, pref.chord].slice(-12);
+      setChord(pref.chord);
+    }
   });
 
-  setChord('C');
-  return { setChord, strum, relabel, chordNames: Object.keys(CHORDS) };
+  setChord(pref.chord);
+  return {
+    strum,
+    relabel: () => setChord(pref.chord),
+    /** Keyboard 1-9: chords in "my chords". */
+    pick: (n) => { if (pref.palette[n]) setChord(pref.palette[n]); },
+  };
 }
 
 /** Fill every [data-n] label with the current language's note name. */
