@@ -307,9 +307,32 @@ button:focus-visible, select:focus-visible { outline: 3px solid var(--acc); outl
 }
 
 /* guitar */
-.chords { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
+.chords { display: block; margin-bottom: 8px; }
 .chords button { min-width: 56px; font-size: 16px; }
 .chords button.sel { background: var(--glow); color: #2a1838; border-color: var(--glow); }
+.cbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.palette { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; flex: 1 1 200px; min-width: 0; }
+.palette::-webkit-scrollbar { display: none; }
+.palette button { flex: none; }
+.cname { min-height: 44px; min-width: 76px; padding: 0 14px; border-radius: 12px; border: 2px solid var(--glow); background: #ffd84a22; color: var(--glow); font-family: inherit; font-weight: 800; font-size: 20px; cursor: pointer; }
+.cname::after { content: " ▾"; font-size: 14px; }
+.cname[aria-expanded="true"]::after { content: " ▴"; }
+.capo { display: inline-flex; align-items: center; gap: 4px; color: var(--cream); font-weight: 800; font-size: 14px; }
+.capo button { min-width: 36px !important; min-height: 36px !important; padding: 0 !important; }
+.capo b { min-width: 18px; text-align: center; font-size: 16px; }
+.cpanel { display: flex; gap: 12px; align-items: flex-start; margin: 8px 0 4px; padding: 10px; border-radius: 14px; background: #ffffff10; }
+.cpanel[hidden] { display: none; }
+.cdia { width: 98px; height: 110px; flex: none; }
+.cdia line { stroke: var(--cream); stroke-width: 1.4; opacity: .7; }
+.cdia .nut { fill: var(--cream); }
+.cdia .dot { fill: var(--glow); }
+.cdia .op { fill: none; stroke: var(--cream); stroke-width: 1.6; }
+.cdia .mx, .cdia .fr { fill: var(--cream); font-size: 12px; font-weight: 800; text-anchor: middle; }
+.cpick { display: grid; gap: 6px; flex: 1; }
+.croots, .ctypes { display: grid; grid-template-columns: repeat(auto-fill, minmax(46px, 1fr)); gap: 5px; }
+.croots button, .ctypes button { min-width: 0 !important; min-height: 38px !important; padding: 0 4px !important; font-size: 14px !important; }
+.croots button.sel, .ctypes button.sel { background: var(--glow); color: #2a1838; border-color: var(--glow); }
+.cact .cadd { min-height: 40px !important; }
 .gtr { position: relative; aspect-ratio: 1200 / 520; width: min(100%, 1060px); margin: 0 auto; }
 .gtr .str { stroke: #f4ead0; filter: drop-shadow(0 2px 1px #0009); transform-box: fill-box; transform-origin: center; }
 .gtr .str.on { stroke: #fff6c2; animation: vib .25s linear; }

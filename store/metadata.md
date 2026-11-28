@@ -56,7 +56,7 @@ FOURTEEN INSTRUMENTS
 • Trombone: slide left and right for its famous smooth glide
 • Theremin: slide one finger to bend the pitch and volume, like the famous electronic instrument you play without touching
 • Drums: a full kit laid out like the real thing: bass drum, snare, hi-hat, two toms, floor tom, crash and ride
-• Guitar: pick a chord and swipe across the strings to strum
+• Guitar: any chord in any key (12 roots × 12 chord types) with fingering diagrams and a capo. Keep a song's chords in "My chords" and switch with one tap while you strum
 
 SONG MODE
 Pick a song and follow the glowing keys one note at a time. Finish to earn up to three stars. Tap "Listen" to hear how it goes first. Choose from 20 public-domain songs, from Twinkle, Twinkle, Little Star and Jingle Bells to Silent Night, Amazing Grace and Für Elise, each played back in its own rhythm. Song Mode works on the piano, xylophone, glockenspiel, kalimba, steel pan, ocarina and violin.
@@ -108,7 +108,7 @@ First release. Fourteen instruments, Song Mode and a recorder.
 ・トロンボーン：スライドを左右に動かして、なめらかに音をつなげます
 ・テルミン：さわらずに演奏する電子楽器。指をすべらせて音の高さと大きさを変えられます
 ・ドラム：本物と同じ並びのドラムセット（バスドラム、スネア、ハイハット、タム2つ、フロアタム、クラッシュ、ライド）
-・ギター：コードを選んで弦をなぞるとジャーン
+・ギター：12の音×12種類のコードとカポで、どんなキーの曲も弾けます。押さえ方の図つき。曲のコードを「マイコード」に並べれば、演奏中は1タップで切り替え
 
 お手本モード
 曲を選んで、光る鍵盤を順番にタップ。最後まで弾くと最大3つの★がもらえます。「お手本を聴く」で先にメロディを確かめられます。収録曲は「きらきら星」「ジングルベル」「きよしこの夜」「さくらさくら」「エリーゼのために」など20曲。お手本はそれぞれの曲のリズムで流れます。ピアノ・木琴・鉄琴・カリンバ・スティールパン・オカリナ・バイオリンで遊べます。
