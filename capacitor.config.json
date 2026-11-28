@@ -1,0 +1,11 @@
+{
+  "appId": "com.example.musicroom",
+  "appName": "Music Room",
+  "webDir": "web",
+  "backgroundColor": "#ffcf33",
+  "ios": {
+    "contentInset": "never",
+    "scrollEnabled": true,
+    "limitsNavigationsToAppBoundDomains": true
+  }
+}

@@ -1,0 +1,3 @@
+/* App name on the Home Screen */
+"CFBundleDisplayName" = "Music Room";
+"CFBundleName" = "Music Room";

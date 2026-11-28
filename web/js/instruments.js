@@ -1,0 +1,623 @@
+// Builds each instrument's DOM and its touch handling.
+// Note labels carry data-n (a MIDI number) so they can be relabeled when the language changes.
+import { isNatural, noteName, t } from './i18n.js';
+import { thereminFreq, wahMidi } from './audio.js';
+import { guitarSVG, GUITAR_VIEW, violinSVG, VIOLIN_VIEW, VLN_Y, BOW_ZONE, wahSVG, WAH_VIEW, STEM, HEAD, ocarinaSVG, OCARINA_VIEW, thereminSVG, DRUM_ART, DRUM_DEFS, responsiveViewBox } from './art.js';
+
+const $ = (s) => document.querySelector(s);
+const range = (lo, hi) => Array.from({ length: hi - lo + 1 }, (_, i) => lo + i);
+
+// A drum kit seen from the audience: cymbals up high, toms on the bass drum, snare left, floor tom right.
+// [id, shape, wide [x%, y%, width%], phone [x%, y%, width%], shell colour]. Order = keyboard keys A S D F G H J K.
+export const DRUM_PADS = [
+  ['kick', 'kick', [50, 66, 30], [50, 70, 40], '#e8412c'],
+  ['snare', 'drum', [24, 62, 18], [16, 63, 28], '#c9d2dc'],
+  ['hat', 'cym', [10, 45, 17], [11, 30, 22]],
+  ['tom1', 'drum', [39, 33, 16], [38, 39, 22], '#ff944d'],
+  ['tom2', 'drum', [61, 33, 16], [62, 39, 22], '#3ccfb4'],
+  ['ftom', 'drum', [77, 64, 21], [85, 66, 28], '#8f7bff'],
+  ['crash', 'cym', [22, 18, 22], [27, 12, 32]],
+  ['ride', 'cym', [80, 22, 24], [75, 13, 34]],
+];
+
+/** Every note the guitar can play (for pre-computing its sounds). */
+export const guitarNotes = () => [...new Set(Object.values(CHORDS).flat().filter((m) => m != null))];
+
+export const CHORDS = {
+  C: [null, 48, 52, 55, 60, 64],
+  G: [43, 47, 50, 55, 59, 67],
+  Am: [null, 45, 52, 57, 60, 64],
+  F: [41, 48, 53, 57, 60, 65],
+  D: [null, null, 50, 57, 62, 66],
+  Em: [40, 47, 52, 55, 59, 64],
+};
+
+// Note sets per instrument, ascending (used by the hardware-keyboard mapping).
+const PIANO = range(48, 84);
+const WHITES = PIANO.filter(isNatural);
+const BLACKS = PIANO.filter((m) => !isNatural(m));
+const BARS = WHITES.filter((m) => m >= 60); // C4..C6, 15 natural bars (+10 sharps)
+const KALIMBA = range(60, 88).filter(isNatural); // C4..E6, 17 tines
+const PAN_OUTER = [60, 67, 62, 69, 64, 71, 65, 72];
+const PAN_INNER = [74, 79, 76, 81, 77, 83];
+const PAN_CENTER = 84;
+const OCARINA = range(60, 77).filter(isNatural); // C4..F5 written, 11 holes
+// Violin in first position: per string, the open note and three fingers (G, D, A, E strings).
+const VIOLIN = [[55, 57, 59, 60], [62, 64, 65, 67], [69, 71, 72, 74], [76, 77, 79, 81]];
+
+export const NOTES = {
+  xylo: BARS,
+  glock: BARS,
+  kalimba: KALIMBA,
+  pan: [...PAN_OUTER, ...PAN_INNER, PAN_CENTER].sort((a, b) => a - b),
+  oca: OCARINA,
+  vln: VIOLIN.flat(),
+};
+
+const label = (m, oct = false) => `<span data-n="${m}"${oct ? ' data-oct' : ''}></span>`;
+
+/**
+ * Tap to play, and slide (glissando): while a finger or mouse button is down,
+ * every key/bar/pad it moves onto plays too. Works with several fingers at once.
+ * (Guitar strings and the theremin have their own handlers.)
+ */
+function bindPlayable(hit) {
+  const stage = $('#stage');
+  const fingers = new Map(); // pointerId -> element under it (or null between keys)
+  const playableAt = (el) => el?.closest?.('[data-k][data-a]:not(.str)') || null;
+  // Controls and instruments with their own gestures are left alone.
+  const ownGesture = (el) => el.closest('button, input, label, .thr, .gtr, .chords, .prow, .oca, .vln, .wah');
+  const play = (el) => {
+    const kind = el.dataset.k;
+    hit(kind, kind === 'drum' ? el.dataset.a : Number(el.dataset.a));
+  };
+  stage.addEventListener('pointerdown', (e) => {
+    if (ownGesture(e.target)) return;
+    const el = playableAt(e.target);
+    e.preventDefault();
+    try { e.target.releasePointerCapture?.(e.pointerId); } catch { /* ignore */ }
+    fingers.set(e.pointerId, el); // a slide may start between keys
+    if (el) play(el);
+  });
+  stage.addEventListener('pointermove', (e) => {
+    if (!fingers.has(e.pointerId)) return;
+    const el = playableAt(document.elementFromPoint(e.clientX, e.clientY));
+    if (el === fingers.get(e.pointerId)) return;
+    fingers.set(e.pointerId, el);
+    if (el) play(el);
+  });
+  const lift = (e) => fingers.delete(e.pointerId);
+  addEventListener('pointerup', lift);
+  addEventListener('pointercancel', lift);
+}
+
+const PIANO_PREF = 'musicroom.piano';
+const loadPianoPref = () => {
+  try { return JSON.parse(localStorage.getItem(PIANO_PREF)) || {}; } catch { return {}; }
+};
+const savePianoPref = (p) => {
+  try { localStorage.setItem(PIANO_PREF, JSON.stringify(p)); } catch { /* ignore */ }
+};
+
+function buildPiano() {
+  const w = 100 / WHITES.length;
+  $('#piano').innerHTML =
+    WHITES.map((m) => `<div class="wk${m === 60 ? ' c4' : ''}" data-k="piano" data-a="${m}">${label(m, m % 12 === 0)}</div>`).join('') +
+    BLACKS.map((m) => {
+      const left = (WHITES.indexOf(m - 1) + 1) * w - w * 0.31;
+      return `<div class="bk" data-k="piano" data-a="${m}" style="width:${w * 0.62}%;left:${left}%"></div>`;
+    }).join('');
+
+  // Key width (Auto = fit the screen, or a fixed size per white key) and Lock.
+  const piano = $('#piano');
+  const scroller = $('#pscroll');
+  const nav = $('#pnav');
+  const slider = $('#kw');
+  const autoBtn = $('#kwAuto');
+  const lockBtn = $('#lock');
+  const pref = { kw: null, locked: false, scroll: null, ...loadPianoPref() };
+  let placed = false;
+
+  const fit = () => {
+    if (!scroller.clientWidth) return;
+    nav.hidden = scroller.scrollWidth <= scroller.clientWidth + 2;
+    if (!pref.kw) slider.value = Math.round($('.wk').getBoundingClientRect().width + 2);
+    if (!placed) {
+      placed = true;
+      scroller.scrollLeft = pref.scroll ?? $('.wk.c4').offsetLeft - 8;
+    }
+  };
+  const setWidth = (kw) => {
+    // Keep the note in the middle of the view where it is while resizing.
+    const mid = (scroller.scrollLeft + scroller.clientWidth / 2) / (scroller.scrollWidth || 1);
+    pref.kw = kw;
+    piano.classList.toggle('custom', Boolean(kw));
+    if (kw) piano.style.setProperty('--kw', `${kw}px`);
+    scroller.scrollLeft = mid * scroller.scrollWidth - scroller.clientWidth / 2;
+    autoBtn.setAttribute('aria-pressed', String(!kw));
+    fit();
+    savePianoPref(pref);
+  };
+  const setLocked = (locked, remember = true) => {
+    pref.locked = locked;
+    if (locked && remember) pref.scroll = scroller.scrollLeft;
+    lockBtn.setAttribute('aria-pressed', String(locked));
+    lockBtn.dataset.i = locked ? 'locked' : 'lock';
+    lockBtn.textContent = t(lockBtn.dataset.i);
+    [slider, autoBtn, ...nav.querySelectorAll('button')].forEach((el) => { el.disabled = locked; });
+    scroller.classList.toggle('locked', locked);
+    savePianoPref(pref);
+  };
+
+  new ResizeObserver(fit).observe(scroller);
+  slider.addEventListener('input', () => setWidth(Number(slider.value)));
+  autoBtn.addEventListener('click', () => setWidth(null));
+  lockBtn.addEventListener('click', () => setLocked(!pref.locked));
+  nav.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-d]');
+    if (b) scroller.scrollBy({ left: Number(b.dataset.d) * $('.wk').offsetWidth * 7, behavior: 'smooth' });
+  });
+  let saveTimer;
+  scroller.addEventListener('scroll', () => {
+    if (pref.locked) return;
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(() => { pref.scroll = scroller.scrollLeft; savePianoPref(pref); }, 200);
+  });
+
+  setWidth(pref.kw || null);
+  setLocked(Boolean(pref.locked), false);
+}
+
+// Xylophone / glockenspiel layout. Playability first: naturals in the front row, and the sharps
+// float right above them, overlapping their top ends like a piano's black keys.
+// The naturals rest on two rails under their vibration nodes (22.4% in from each end).
+const NAT_COUNT = BARS.length; // C4..C6
+const SLOT = 100 / NAT_COUNT;
+const NAT_CENTER = 64;
+const natHeight = (i) => 66 - i * 1.3;
+const natTop = (i) => NAT_CENTER - natHeight(i) / 2;
+const SHARPS = range(60, 84).filter((m) => !isNatural(m));
+const sharpSlot = (m) => BARS.indexOf(m - 1); // the natural just below it
+const SHARP_H = 36;
+const SHARP_OVERLAP = 9; // how far a sharp reaches down over the naturals' tops
+
+function railPair(x0, x1, center, h0, h1, fill) {
+  const node = (h) => h * (0.5 - 0.224);
+  return [1, -1].map((sign) => {
+    const a = center - sign * node(h0);
+    const b = center - sign * node(h1);
+    return `<polygon points="${x0},${a - 1.3} ${x1},${b - 1.3} ${x1},${b + 1.3} ${x0},${a + 1.3}" fill="${fill}"/>`
+      + `<polygon points="${x0},${a + 0.6} ${x1},${b + 0.6} ${x1},${b + 1.3} ${x0},${a + 1.3}" fill="#0005"/>`;
+  }).join('');
+}
+
+function barSet(kind, cls) {
+  const fill = kind === 'glock' ? '#c0392b' : '#9a5f2a';
+  const railsSvg = `<svg class="rails" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">`
+    + railPair(SLOT * 0.3, 100 - SLOT * 0.3, NAT_CENTER, natHeight(0), natHeight(NAT_COUNT - 1), fill)
+    + '</svg>';
+  const nat = BARS.map((m, i) =>
+    `<div class="bar ${cls}" data-k="${kind}" data-a="${m}" style="--h:${(i * 360) / NAT_COUNT};left:${i * SLOT + SLOT * 0.06}%;width:${SLOT * 0.88}%;top:${natTop(i)}%;height:${natHeight(i)}%">${label(m)}</div>`).join('');
+  const sharp = SHARPS.map((m) => {
+    const j = sharpSlot(m);
+    // sit over the shorter (right-hand) of the two neighbouring naturals
+    const bottom = natTop(j + 1) + SHARP_OVERLAP;
+    return `<div class="bar ${cls} sharp" data-k="${kind}" data-a="${m}" style="--h:${(j * 360) / NAT_COUNT};left:${(j + 1) * SLOT - SLOT * 0.4}%;width:${SLOT * 0.8}%;top:${bottom - SHARP_H}%;height:${SHARP_H}%">${label(m)}</div>`;
+  }).join('');
+  return `<div class="barea">${railsSvg}${nat}${sharp}</div>`;
+}
+
+function buildBars() {
+  $('#xylo').innerHTML = barSet('xylo', 'wood');
+  $('#glock').innerHTML = barSet('glock', 'metal');
+}
+
+function buildKalimba() {
+  const mid = Math.floor(KALIMBA.length / 2);
+  // Lowest tine in the middle, then alternating outward.
+  const placed = KALIMBA.map((m, i) => [i % 2 ? mid - Math.ceil(i / 2) : mid + i / 2, m]).sort((a, b) => a[0] - b[0]);
+  $('#tines').innerHTML = placed.map(([pos, m]) =>
+    `<div class="tine${m % 12 === 0 ? ' c' : ''}" data-k="kalimba" data-a="${m}" style="height:${96 - Math.abs(pos - mid) * 5.2}%">${label(m)}</div>`).join('');
+}
+
+function buildPan() {
+  const pad = (m, ang, r, size) => {
+    const deg = (ang * 180) / Math.PI + 90;
+    return `<div class="pn" data-k="pan" data-a="${m}" style="left:${50 + r * Math.cos(ang)}%;top:${50 + r * Math.sin(ang)}%;width:${size}%;height:${size * 1.15}%;transform:translate(-50%,-50%) rotate(${deg}deg)"><span style="transform:rotate(${-deg}deg)">${label(m)}</span></div>`;
+  };
+  const top = -Math.PI / 2;
+  $('#pan').innerHTML =
+    PAN_OUTER.map((m, i) => pad(m, (i / 8) * 2 * Math.PI + top, 37, 19)).join('') +
+    PAN_INNER.map((m, i) => pad(m, ((i + 0.5) / 6) * 2 * Math.PI + top, 19.5, 13)).join('') +
+    pad(PAN_CENTER, top, 0, 11);
+}
+
+function buildDrums() {
+  // Cymbals at the back, then the bass drum, then toms, snare and floor tom in front.
+  const rank = { cym: 0, kick: 1, drum: 2 };
+  const order = [...DRUM_PADS].sort((a, b) => rank[a[1]] - rank[b[1]]);
+  $('#drums').innerHTML = DRUM_DEFS + order.map(([id, shape, [x, y, w], [mx, my, mw], color]) => {
+    const art = DRUM_ART[shape];
+    return `<div class="kpc ${shape} ${id}" data-k="drum" data-a="${id}" style="--x:${x};--y:${y};--w:${w};--mx:${mx};--my:${my};--mw:${mw}">`
+      + `<svg viewBox="${art.view}" aria-hidden="true">${art.draw(color, id)}</svg>`
+      + `<span class="dl" data-i="d_${id}"></span></div>`;
+  }).join('');
+}
+
+function buildTheremin(hit) {
+  const pad = $('#thr');
+  const ticks = WHITES.map((m) => {
+    const left = ((m - 48) / 36) * 100;
+    const isC = m % 12 === 0;
+    const pos = m === 84 ? 'right:4px' : 'left:4px';
+    return `<div class="tk${isC ? ' c' : ''}" style="left:${left}%">${isC ? `<span style="${pos}">${label(m, true)}</span>` : ''}</div>`;
+  }).join('');
+  pad.insertAdjacentHTML('afterbegin', thereminSVG() + ticks);
+
+  let active = false;
+  const rel = (e) => {
+    const r = pad.getBoundingClientRect();
+    const c = (v) => Math.round(Math.min(1, Math.max(0, v)) * 1000) / 1000;
+    return [c((e.clientX - r.left) / r.width), c((e.clientY - r.top) / r.height)];
+  };
+  pad.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    try { pad.setPointerCapture(e.pointerId); } catch { /* ignore */ }
+    active = true;
+    hit('thr', ['s', ...rel(e)]);
+  });
+  pad.addEventListener('pointermove', (e) => { if (active) hit('thr', ['m', ...rel(e)]); });
+  const end = () => { if (active) { active = false; hit('thr', ['e']); } };
+  pad.addEventListener('pointerup', end);
+  pad.addEventListener('pointercancel', end);
+}
+
+/** Updates the theremin's glowing dot and note readout (used live and on replay). */
+export function showTheremin([phase, x, y]) {
+  const dot = $('#thrDot');
+  if (phase === 'e') { dot.classList.remove('show'); return; }
+  dot.style.left = `${x * 100}%`;
+  dot.style.top = `${y * 100}%`;
+  dot.classList.add('show');
+  const midi = Math.round(69 + 12 * Math.log2(thereminFreq(x) / 440));
+  const note = $('#thrNote');
+  note.dataset.n = midi;
+  note.textContent = noteName(midi);
+}
+
+function buildGuitar(hit) {
+  let chord = 'C';
+  const box = $('#gtr');
+  box.innerHTML = guitarSVG();
+  responsiveViewBox(box.querySelector('svg'), GUITAR_VIEW.wide, GUITAR_VIEW.narrow);
+  const strings = [...box.querySelectorAll('.str')];
+
+  $('#chords').innerHTML =
+    Object.keys(CHORDS).map((c) => `<button type="button" data-c="${c}">${c}</button>`).join('') +
+    '<button type="button" class="strum" data-strum data-i="strum"></button>';
+
+  const relabel = () => strings.forEach((s, i) => {
+    const m = CHORDS[chord][i];
+    s.classList.toggle('mute', m == null);
+  });
+  const setChord = (c) => {
+    chord = c;
+    document.querySelectorAll('#chords [data-c]').forEach((b) => b.classList.toggle('sel', b.dataset.c === c));
+    relabel();
+  };
+  const pluckString = (i) => {
+    const m = CHORDS[chord][i];
+    if (m == null) hit('guitar-mute', i);
+    else hit('guitar', [i, m]);
+  };
+  const strum = () => CHORDS[chord].forEach((_, i) => setTimeout(() => pluckString(i), i * 22));
+
+  // Swipe across strings: pluck every string the finger crosses.
+  let lastY = null;
+  const centers = () => strings.map((s) => { const r = s.getBoundingClientRect(); return r.top + r.height / 2; });
+  box.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    try { box.setPointerCapture(e.pointerId); } catch { /* ignore */ }
+    lastY = e.clientY;
+    const c = centers();
+    let best = 0;
+    c.forEach((y, i) => { if (Math.abs(y - e.clientY) < Math.abs(c[best] - e.clientY)) best = i; });
+    if (Math.abs(c[best] - e.clientY) <= c[1] - c[0]) pluckString(best); // a tap right on (or next to) a string
+  });
+  box.addEventListener('pointermove', (e) => {
+    if (lastY == null) return;
+    const y = e.clientY;
+    centers().forEach((c, i) => { if ((lastY < c && y >= c) || (lastY > c && y <= c)) pluckString(i); });
+    lastY = y;
+  });
+  ['pointerup', 'pointercancel', 'lostpointercapture'].forEach((ev) => box.addEventListener(ev, () => { lastY = null; }));
+  $('#chords').addEventListener('click', (e) => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    if (b.hasAttribute('data-strum')) strum(); else setChord(b.dataset.c);
+  });
+
+  setChord('C');
+  return { setChord, strum, relabel, chordNames: Object.keys(CHORDS) };
+}
+
+/** Fill every [data-n] label with the current language's note name. */
+export function relabelNotes() {
+  document.querySelectorAll('[data-n]').forEach((el) => {
+    el.textContent = noteName(Number(el.dataset.n), el.hasAttribute('data-oct'));
+  });
+}
+
+/**
+ * Held instruments: a note sounds while the finger stays down; sliding to another
+ * spot glides to that note. The newest finger wins. Events sent:
+ * hit(kind, ['s', midi]) to start or change the note, hit(kind, ['e']) to stop.
+ */
+function bindHeld(box, kind, hit) {
+  const down = []; // [pointerId, midi] in press order
+  const spotAt = (x, y) => document.elementFromPoint(x, y)?.closest?.(`[data-k="${kind}"]`) || null;
+  const sound = () => {
+    const top = down[down.length - 1];
+    hit(kind, top ? ['s', top[1]] : ['e']);
+  };
+  box.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    try { e.target.releasePointerCapture?.(e.pointerId); } catch { /* ignore */ }
+    const spot = spotAt(e.clientX, e.clientY);
+    down.push([e.pointerId, spot ? Number(spot.dataset.a) : null]);
+    if (spot) sound();
+  });
+  box.addEventListener('pointermove', (e) => {
+    const entry = down.find(([id]) => id === e.pointerId);
+    if (!entry) return;
+    const spot = spotAt(e.clientX, e.clientY);
+    if (!spot || Number(spot.dataset.a) === entry[1]) return; // between spots: keep the note going
+    entry[1] = Number(spot.dataset.a);
+    if (entry === down[down.length - 1]) sound();
+  });
+  const lift = (e) => {
+    const i = down.findIndex(([id]) => id === e.pointerId);
+    if (i < 0) return;
+    const wasTop = i === down.length - 1;
+    down.splice(i, 1);
+    while (down.length && down[down.length - 1][1] == null) down.pop();
+    if (wasTop) sound();
+  };
+  addEventListener('pointerup', lift);
+  addEventListener('pointercancel', lift);
+}
+
+/** Lights the spot that is sounding on a held instrument (used live and on replay). */
+export function showHeld(kind, [phase, midi]) {
+  if (phase === 'v') return;
+  document.querySelectorAll(`[data-k="${kind}"].held`).forEach((el) => el.classList.remove('held'));
+  if (phase === 's') document.querySelector(`[data-k="${kind}"][data-a="${midi}"]`)?.classList.add('held');
+}
+
+/** Ocarina: two rows, each rising left to right: low notes (C4–A4) below, high notes (B4–F5) above. */
+function buildOcarina(hit) {
+  const box = $('#oca');
+  box.innerHTML = ocarinaSVG(OCARINA);
+  responsiveViewBox(box.querySelector('svg'), OCARINA_VIEW.wide, OCARINA_VIEW.narrow);
+  bindHeld(box, 'oca', hit);
+}
+
+/**
+ * Violin, played like the real thing:
+ *  - left hand: hold a spot on the fingerboard to stop that string (on its own it makes no sound);
+ *    with a mouse, a click "latches" the finger until you click it again;
+ *  - right hand: rub the bowing zone between fingerboard and bridge. Bow speed sets the loudness,
+ *    the height you bow at picks the string, and the sound dies away when the bow stops.
+ */
+function buildViolin(hit) {
+  const box = $('#vln');
+  const rows = [...VIOLIN].reverse(); // E, A, D, G from the top
+  box.innerHTML = violinSVG(rows);
+  const svg = box.querySelector('svg');
+  responsiveViewBox(svg, VIOLIN_VIEW.wide, VIOLIN_VIEW.narrow);
+  const bowEl = box.querySelector('.bow');
+  const strings = [...box.querySelectorAll('.vstr')];
+  const OPEN = rows.map((r) => r[0]);
+  const pressed = [null, null, null, null]; // MIDI note stopped on each string, null = open
+  const presses = new Map(); // pointerId -> { r, m, mouse }
+  let bow = null;
+  let decay = 0;
+
+  const toSvg = (e) => new DOMPoint(e.clientX, e.clientY).matrixTransform(svg.getScreenCTM().inverse());
+  const z = BOW_ZONE;
+  const inBowZone = (p) => p.x >= z.x0 - 10 && p.x <= z.x1 + 10 && p.y >= z.y0 - 30 && p.y <= z.y1 + 30;
+  const rowAt = (y) => VLN_Y.reduce((best, sy, r) => (Math.abs(sy - y) < Math.abs(VLN_Y[best] - y) ? r : best), 0);
+  const spotAt = (e) => document.elementFromPoint(e.clientX, e.clientY)?.closest?.('.vn') || null;
+  const renderPressed = () => box.querySelectorAll('.vn').forEach((el) =>
+    el.classList.toggle('pressed', pressed[el.dataset.r] === Number(el.dataset.a)));
+
+  const sound = () => {
+    if (!bow) return;
+    const note = pressed[bow.row] ?? OPEN[bow.row];
+    if (bow.lvl < 0.06) {
+      if (bow.sounding) { bow.sounding = false; hit('vln', ['e']); }
+    } else {
+      const lvl = Math.round(bow.lvl * 100) / 100;
+      if (!bow.sounding || note !== bow.note) {
+        bow.sounding = true; bow.note = note; bow.sent = lvl;
+        hit('vln', ['s', note, lvl]);
+      } else if (Math.abs(lvl - bow.sent) >= 0.06) {
+        bow.sent = lvl;
+        hit('vln', ['v', lvl]);
+      }
+    }
+    strings.forEach((s, r) => s.classList.toggle('bowed', bow.sounding && r === bow.row));
+  };
+  const moveBow = (p) => {
+    const now = performance.now();
+    const dist = Math.hypot(p.x - bow.x, p.y - bow.y);
+    const speed = dist / Math.max(8, now - bow.t); // drawing units per ms
+    bow.lvl = bow.lvl * 0.5 + Math.min(1, speed / 0.9) * 0.5;
+    if (dist > 1) bow.moved = now;
+    Object.assign(bow, { x: p.x, y: p.y, t: now, row: rowAt(p.y) });
+    bowEl.setAttribute('transform', `translate(${Math.min(z.x1, Math.max(z.x0, p.x))} 0)`);
+    sound();
+  };
+  const endBow = () => {
+    bow.lvl = 0;
+    sound();
+    bow = null;
+    clearInterval(decay);
+    box.classList.remove('bowing');
+    bowEl.setAttribute('transform', 'translate(730 0)');
+    strings.forEach((s) => s.classList.remove('bowed'));
+  };
+
+  box.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    try { box.setPointerCapture(e.pointerId); } catch { /* ignore */ }
+    const p = toSvg(e);
+    if (inBowZone(p)) {
+      if (bow) endBow();
+      bow = { id: e.pointerId, x: p.x, y: p.y, t: performance.now(), moved: 0, lvl: 0, row: rowAt(p.y), sounding: false, sent: 0 };
+      box.classList.add('bowing');
+      // When the bow stops moving, the note fades out.
+      decay = setInterval(() => { if (bow && performance.now() - bow.moved > 70) { bow.lvl *= 0.55; sound(); } }, 40);
+      moveBow(p);
+      return;
+    }
+    const spot = spotAt(e);
+    if (!spot) return;
+    const r = Number(spot.dataset.r);
+    const m = Number(spot.dataset.a);
+    const mouse = e.pointerType === 'mouse';
+    if (spot.classList.contains('open') || (mouse && pressed[r] === m)) pressed[r] = null;
+    else pressed[r] = m;
+    presses.set(e.pointerId, { r, m, mouse });
+    renderPressed();
+    sound();
+  });
+  box.addEventListener('pointermove', (e) => {
+    if (bow && e.pointerId === bow.id) { moveBow(toSvg(e)); return; }
+    const f = presses.get(e.pointerId);
+    if (!f || f.mouse) return;
+    const spot = spotAt(e);
+    if (!spot || Number(spot.dataset.a) === f.m) return; // slide the finger to another spot
+    if (pressed[f.r] === f.m) pressed[f.r] = null;
+    f.r = Number(spot.dataset.r);
+    f.m = Number(spot.dataset.a);
+    pressed[f.r] = spot.classList.contains('open') ? null : f.m;
+    renderPressed();
+    sound();
+  });
+  const lift = (e) => {
+    if (bow && e.pointerId === bow.id) { endBow(); return; }
+    const f = presses.get(e.pointerId);
+    if (!f) return;
+    presses.delete(e.pointerId);
+    if (!f.mouse && pressed[f.r] === f.m) pressed[f.r] = null;
+    renderPressed();
+    sound();
+  };
+  box.addEventListener('pointerup', lift);
+  box.addEventListener('pointercancel', lift);
+}
+
+/**
+ * Ao Tone (upright, an origami penguin): press along the stem for the pitch, higher toward the face,
+ * and slide for smooth glides; hold the face to open the beak ("wah"). Tapping the face alone sings the last note.
+ * A finger that wanders off the stem keeps playing until it is lifted.
+ */
+function buildWah(hit) {
+  const box = $('#wah');
+  const span = STEM.low - STEM.high;
+  const marks = range(57, 81).filter(isNatural).map((m) => [STEM.low - ((m - 57) / 24) * span, m % 12 === 0]);
+  box.innerHTML = wahSVG(marks);
+  const svg = box.querySelector('svg');
+  const toSvg = (e) => new DOMPoint(e.clientX, e.clientY).matrixTransform(svg.getScreenCTM().inverse());
+  let stem = null; // pointerId on the stem
+  let head = null; // pointerId on the face
+  let pos = 0.5;
+  const posAt = (p) => Math.min(1, Math.max(0, (STEM.low - p.y) / span));
+  const onHead = (p) => p.x >= HEAD.x0 && p.x <= HEAD.x1 && p.y >= HEAD.y0 && p.y <= HEAD.y1;
+  const send = () => hit('wah', ['s', Math.round(pos * 1000) / 1000]);
+
+  box.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    try { box.setPointerCapture(e.pointerId); } catch { /* ignore */ }
+    const p = toSvg(e);
+    if (onHead(p)) {
+      head = e.pointerId;
+      hit('wah', ['m', 1]);
+      if (stem == null) send();
+    } else if (p.y > HEAD.y1) {
+      stem = e.pointerId;
+      pos = posAt(p);
+      send();
+    }
+  });
+  box.addEventListener('pointermove', (e) => {
+    if (e.pointerId !== stem) return;
+    const next = posAt(toSvg(e));
+    if (Math.abs(next - pos) < 0.002) return;
+    pos = next;
+    send();
+  });
+  const lift = (e) => {
+    if (e.pointerId === head) { head = null; hit('wah', ['m', 0]); if (stem == null) hit('wah', ['e']); }
+    if (e.pointerId === stem) { stem = null; if (head == null) hit('wah', ['e']); }
+  };
+  box.addEventListener('pointerup', lift);
+  box.addEventListener('pointercancel', lift);
+}
+
+/** Shows the Ao Tone's finger position, beak and eyes (used live and on replay). */
+const face = { sounding: false, mouth: 0, eyes: 0, target: 0, raf: 0 };
+export function showWah([phase, a]) {
+  const box = $('#wah');
+  const dot = box.querySelector('.wfinger');
+  if (phase === 's') {
+    dot.setAttribute('cy', STEM.low - a * (STEM.low - STEM.high));
+    dot.classList.add('on');
+    face.sounding = true;
+  } else if (phase === 'm') {
+    face.mouth = a;
+    openBeak(box, a);
+  } else {
+    dot.classList.remove('on');
+    face.sounding = false;
+    face.mouth = 0;
+    openBeak(box, 0);
+  }
+  // The louder it sings, the wider the eyes: silent = sleepy, singing = half open, beak open = wide.
+  face.target = face.sounding ? 0.45 + 0.55 * face.mouth : 0;
+  if (!face.raf) face.raf = requestAnimationFrame(() => tweenEyes(box));
+}
+
+function tweenEyes(box) {
+  face.eyes += (face.target - face.eyes) * 0.35;
+  if (Math.abs(face.target - face.eyes) < 0.01) face.eyes = face.target;
+  const o = face.eyes;
+  box.querySelector('.weyeclip').setAttribute('y', 228 - 24 * o);
+  box.querySelector('.wlids').setAttribute('transform', `translate(0 ${-24 * o})`);
+  box.querySelector('.wbrows').setAttribute('transform', `translate(0 ${-10 * o})`);
+  box.querySelectorAll('.wiris').forEach((el) => el.setAttribute('ry', 22 + 4 * o));
+  box.querySelector('.wsparkle').setAttribute('opacity', Math.max(0, (o - 0.5) * 2));
+  face.raf = face.eyes === face.target ? 0 : requestAnimationFrame(() => tweenEyes(box));
+}
+
+function openBeak(box, a) {
+  box.querySelector('.wjaw').style.transform = `translateY(${a * 26}px)`;
+  box.querySelector('.wmouth').style.transform = `scaleY(${0.05 + a})`;
+}
+
+export function buildInstruments(hit) {
+  buildPiano();
+  buildBars();
+  buildKalimba();
+  buildPan();
+  buildDrums();
+  bindPlayable(hit);
+  buildTheremin(hit);
+  buildOcarina(hit);
+  buildViolin(hit);
+  buildWah(hit);
+  const guitar = buildGuitar(hit);
+  return { guitar };
+}
+

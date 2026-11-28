@@ -1,0 +1,48 @@
+# Builds the Windows installers and attaches them to a GitHub Release.
+# The app itself is web/; the Tauri wrapper lives in windows/src-tauri.
+# Trigger: push a tag such as v1.0.0  (git tag v1.0.0 && git push origin v1.0.0)
+# or run it by hand from the Actions tab.
+name: Release (Windows)
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: './windows/src-tauri -> target'
+
+      - run: npm ci
+
+      - uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          tagName: ${{ github.ref_type == 'tag' && github.ref_name || 'v__VERSION__' }}
+          releaseName: 'Music Room v__VERSION__'
+          releaseBody: |
+            ## Download
+            - **Music Room_x.y.z_x64-setup.exe**: recommended installer (no admin rights needed)
+            - **Music Room_x.y.z_x64_en-US.msi**: for managed / IT installs
+
+            Windows may show a SmartScreen warning because the app is not code-signed.
+            Click **More info → Run anyway** to install.
+          releaseDraft: true
+          prerelease: false

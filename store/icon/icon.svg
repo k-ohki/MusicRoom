@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="35%" r="75%">
+      <stop offset="0" stop-color="#ffe066"/><stop offset="1" stop-color="#ffbf1f"/>
+    </radialGradient>
+    <linearGradient id="wk" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#f1e6cf"/>
+    </linearGradient>
+    <linearGradient id="hot" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffb3a3"/><stop offset="1" stop-color="#ff5a3c"/>
+    </linearGradient>
+  </defs>
+  <rect width="1024" height="1024" fill="url(#bg)"/>
+  <!-- beamed eighth notes -->
+  <g fill="#2a1838">
+    <polygon points="402,138 742,78 742,150 402,210"/>
+    <rect x="402" y="150" width="40" height="300" rx="8"/>
+    <rect x="702" y="96" width="40" height="300" rx="8"/>
+    <ellipse cx="350" cy="448" rx="84" ry="62" transform="rotate(-22 350 448)"/>
+    <ellipse cx="650" cy="392" rx="84" ry="62" transform="rotate(-22 650 392)"/>
+  </g>
+  <!-- keyboard -->
+  <rect x="140" y="560" width="744" height="356" rx="60" fill="#2a1838"/>
+  <rect x="140" y="890" width="744" height="40" rx="20" fill="#00000022"/>
+  <g>
+    <rect x="176" y="596" width="122" height="284" rx="22" fill="url(#wk)"/>
+    <rect x="316" y="596" width="122" height="284" rx="22" fill="url(#wk)"/>
+    <rect x="456" y="596" width="122" height="284" rx="22" fill="url(#hot)"/>
+    <rect x="596" y="596" width="122" height="284" rx="22" fill="url(#wk)"/>
+    <rect x="736" y="596" width="112" height="284" rx="22" fill="url(#wk)"/>
+  </g>
+  <g fill="#2a1838">
+    <rect x="266" y="596" width="82" height="170" rx="14"/>
+    <rect x="406" y="596" width="82" height="170" rx="14"/>
+    <rect x="686" y="596" width="82" height="170" rx="14"/>
+  </g>
+</svg>

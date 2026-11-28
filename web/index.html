@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#ffcf33" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#1b1024" media="(prefers-color-scheme: dark)">
+<title>Music Room</title>
+<meta name="description" content="Play eleven instruments, learn songs and record multitrack jams — right in your browser.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/favicon-32.png" sizes="32x32">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Music Room">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div>
+      <h1 data-i="title">Music Room</h1>
+    </div>
+    <button type="button" class="lang" id="lang" data-i="lang_btn" aria-label="Language / 言語"></button>
+  </header>
+
+  <nav class="tabs" role="tablist" id="tabs"></nav>
+
+  <main class="stage" id="stage">
+    <section class="view" id="v-piano">
+      <div class="prow">
+        <div class="kwrow">
+          <label class="kw"><span data-i="key_width"></span><input type="range" id="kw" min="24" max="90" step="2"></label>
+          <button type="button" class="oct" id="kwAuto" data-i="auto" aria-pressed="true"></button>
+          <button type="button" class="oct lock" id="lock" data-i="lock" aria-pressed="false"></button>
+        </div>
+        <div class="pnav" id="pnav">
+          <button type="button" class="oct" data-d="-1" data-i="lower"></button>
+          <button type="button" class="oct" data-d="1" data-i="higher"></button>
+        </div>
+      </div>
+      <div class="pscroll" id="pscroll"><div class="piano" id="piano"></div></div>
+    </section>
+    <section class="view" id="v-xylo">
+      <div class="bars" id="xylo"></div>
+    </section>
+    <section class="view" id="v-glock">
+      <div class="bars glock" id="glock"></div>
+    </section>
+    <section class="view" id="v-kalimba">
+      <div class="kal"><div class="tines" id="tines"></div></div>
+    </section>
+    <section class="view" id="v-pan">
+      <div class="pan" id="pan"></div>
+    </section>
+    <section class="view" id="v-oca">
+      <div class="oca" id="oca"></div>
+    </section>
+    <section class="view" id="v-vln">
+      <div class="vln" id="vln"></div>
+    </section>
+    <section class="view" id="v-thr">
+      <div class="thr" id="thr"><div id="thrNote" aria-live="polite"></div><div id="thrDot"></div></div>
+    </section>
+    <section class="view" id="v-wah">
+      <div class="wah" id="wah"></div>
+    </section>
+    <section class="view" id="v-drum">
+      <div class="drums" id="drums"></div>
+    </section>
+    <section class="view" id="v-guitar">
+      <div class="chords" id="chords"></div>
+      <div class="gtr" id="gtr"></div>
+    </section>
+  </main>
+
+  <div class="panels">
+    <section class="panel" id="game">
+      <h2 data-i="song_mode"></h2>
+      <div class="row">
+        <select id="song" aria-label="Song"></select>
+        <button type="button" class="btn pri" id="start"></button>
+        <button type="button" class="btn" id="listen" data-i="listen"></button>
+      </div>
+      <div class="now" id="now"></div>
+      <div class="prog"><i id="bar"></i></div>
+    </section>
+    <section class="panel" id="recp">
+      <h2><span class="recdot"></span><span data-i="recorder"></span></h2>
+      <div class="row">
+        <button type="button" class="btn pri" id="rec"></button>
+        <button type="button" class="btn" id="play" data-i="play" disabled></button>
+        <button type="button" class="btn" id="clear" data-i="clear" disabled></button>
+        <button type="button" class="btn" id="save" data-i="save" disabled hidden></button>
+      </div>
+      <ol class="tracks" id="tracks"></ol>
+      <details class="saved" id="saved" hidden>
+        <summary><span data-i="saved"></span> <span class="count" id="savedCount"></span></summary>
+        <ul class="savedlist" id="savedList"></ul>
+      </details>
+      <div class="status" id="rstat" aria-live="polite"></div>
+    </section>
+  </div>
+</div>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
