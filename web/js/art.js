@@ -14,12 +14,39 @@ export function responsiveViewBox(svg, wide, narrow, query = '(max-width: 600px)
 
 // ---------------------------------------------------------------- guitar
 // Acoustic guitar lying sideways: headstock left, body right. Strings are horizontal (low E on top).
-export const GUITAR_VIEW = { wide: '0 0 1200 520', narrow: '440 0 660 520' };
+// Phones show the neck and sound hole, so the chord's fingers on the frets stay in view.
+export const GUITAR_VIEW = { wide: '0 0 1200 520', narrow: '96 0 700 520' };
 export const GUITAR_STRING_Y = [197, 222, 247, 272, 297, 322];
 
+/** x of the nut (0) and of each fret (1..15). */
+export const GUITAR_FRET_X = Array.from({ length: 16 }, (_, i) => 150 + 860 * (1 - 2 ** (-i / 12)));
+
+/**
+ * The chord's left hand drawn on the neck: a dot per fretted string (a bar for a barre), ○ / × at
+ * the nut for open / muted strings, and the capo. `frets` are relative to the capo, low E first.
+ */
+export function guitarFingers(frets, capo) {
+  const X = GUITAR_FRET_X;
+  const Y = GUITAR_STRING_Y;
+  const at = (f) => X[f] - (X[f] - X[f - 1]) * 0.42; // just behind the fret, where the finger goes
+  const fretted = frets.filter((f) => f != null && f > 0);
+  const lo = fretted.length ? Math.min(...fretted) : 0;
+  const first = frets.findIndex((f) => f === lo);
+  const barre = lo > 0 && frets[5] === lo && fretted.filter((f) => f === lo).length >= 2;
+  const nutX = capo ? at(capo) : X[0];
+  let out = '';
+  if (capo) out += `<rect class="gcapo" x="${at(capo) - 9}" y="${Y[0] - 22}" width="18" height="${Y[5] - Y[0] + 44}" rx="8"/>`;
+  if (barre) out += `<rect class="gdot" x="${at(capo + lo) - 12}" y="${Y[first] - 12}" width="24" height="${Y[5] - Y[first] + 24}" rx="12"/>`;
+  frets.forEach((f, i) => {
+    if (f == null) out += `<text class="gx" x="${nutX - 20}" y="${Y[i] + 1}">×</text>`;
+    else if (f === 0) out += `<circle class="gopen" cx="${nutX - 20}" cy="${Y[i]}" r="8"/>`;
+    else if (!(barre && f === lo)) out += `<circle class="gdot" cx="${at(capo + f)}" cy="${Y[i]}" r="11"/>`;
+  });
+  return out;
+}
+
 export function guitarSVG() {
-  const nut = 150;
-  const frets = Array.from({ length: 15 }, (_, i) => nut + 860 * (1 - 2 ** (-(i + 1) / 12)));
+  const frets = GUITAR_FRET_X.slice(1);
   const inlays = [3, 5, 7, 9].map((n) => (frets[n - 2] + frets[n - 1]) / 2);
   const twelve = (frets[10] + frets[11]) / 2;
   const body = 'M590 260C590 150 640 92 722 92C792 92 802 140 834 140C872 140 884 42 990 42C1112 42 1178 150 1178 260C1178 370 1112 478 990 478C884 478 872 380 834 380C802 380 792 428 722 428C640 428 590 370 590 260Z';
@@ -50,6 +77,7 @@ export function guitarSVG() {
   ${inlays.map((x) => `<circle cx="${x}" cy="260" r="9" fill="#f6ecd2" opacity=".9"/>`).join('')}
   <circle cx="${twelve}" cy="230" r="8" fill="#f6ecd2" opacity=".9"/><circle cx="${twelve}" cy="290" r="8" fill="#f6ecd2" opacity=".9"/>
   ${GUITAR_STRING_Y.map((y, i) => `<line class="str" data-k="guitar" data-a="${i}" x1="150" y1="${y}" x2="1022" y2="${y}" stroke-width="${5.4 - i * 0.65}"/>`).join('')}
+  <g class="gfing"></g>
 </svg>`;
 }
 

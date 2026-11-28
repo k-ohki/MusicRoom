@@ -2,8 +2,8 @@
 // Note labels carry data-n (a MIDI number) so they can be relabeled when the language changes.
 import { isNatural, noteName, t } from './i18n.js';
 import { thereminFreq, wahMidi, warmPlucks } from './audio.js';
-import { ROOTS, TYPES, chordNotes, diagramSVG } from './chords.js';
-import { guitarSVG, GUITAR_VIEW, violinSVG, VIOLIN_VIEW, VLN_Y, BOW_ZONE, wahSVG, WAH_VIEW, STEM, HEAD, trumpetSVG, tubaSVG, tromboneSVG, TRB, trbFrac, trbSemis, BRASS_DEFS, BRASS_VIEW, BRASS_VIEW_LAND, LANDSCAPE, ocarinaSVG, OCARINA_VIEW, OCA_FINGERING, thereminSVG, DRUM_ART, DRUM_DEFS, responsiveViewBox } from './art.js';
+import { ROOTS, TYPES, chordNotes, diagramSVG, shape } from './chords.js';
+import { guitarSVG, guitarFingers, GUITAR_VIEW, violinSVG, VIOLIN_VIEW, VLN_Y, BOW_ZONE, wahSVG, WAH_VIEW, STEM, HEAD, trumpetSVG, tubaSVG, tromboneSVG, TRB, trbFrac, trbSemis, BRASS_DEFS, BRASS_VIEW, BRASS_VIEW_LAND, LANDSCAPE, ocarinaSVG, OCARINA_VIEW, OCA_FINGERING, thereminSVG, DRUM_ART, DRUM_DEFS, responsiveViewBox } from './art.js';
 
 const $ = (s) => document.querySelector(s);
 const range = (lo, hi) => Array.from({ length: hi - lo + 1 }, (_, i) => lo + i);
@@ -370,6 +370,7 @@ function buildGuitar(hit) {
     $('#cname').textContent = pretty(name);
     $('#capoN').textContent = pref.capo;
     $('#cdiag').innerHTML = diagramSVG(root, type);
+    box.querySelector('.gfing').innerHTML = guitarFingers(shape(root, type) || [null, null, null, null, null, null], pref.capo);
     ctl.querySelectorAll('[data-root]').forEach((b) => b.classList.toggle('sel', Number(b.dataset.root) === root));
     ctl.querySelectorAll('[data-type]').forEach((b) => b.classList.toggle('sel', b.dataset.type === type));
     renderPalette();

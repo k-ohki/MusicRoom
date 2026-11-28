@@ -349,6 +349,11 @@ button:focus-visible, select:focus-visible { outline: 3px solid var(--acc); outl
 .gtr .str { stroke: #f4ead0; filter: drop-shadow(0 2px 1px #0009); transform-box: fill-box; transform-origin: center; }
 .gtr .str.on { stroke: #fff6c2; animation: vib .25s linear; }
 .gtr .str.mute { opacity: .3; }
+.gfing { pointer-events: none; }
+.gfing .gdot { fill: #ffd84a; stroke: #6b4a00; stroke-width: 3; filter: drop-shadow(0 2px 2px #0008); }
+.gfing .gopen { fill: none; stroke: #fff6c2; stroke-width: 3.5; }
+.gfing .gx { fill: #ff8a7a; font-size: 26px; font-weight: 800; text-anchor: middle; dominant-baseline: middle; }
+.gfing .gcapo { fill: #2b2f36; stroke: #b9c0c8; stroke-width: 3; }
 .slabel rect { fill: #1c0f09; opacity: .85; }
 .slabel text { fill: var(--cream); font-size: 15px; }
 @keyframes vib { 25% { transform: translateY(-3px); } 50% { transform: translateY(3px); } 75% { transform: translateY(-1px); } }
