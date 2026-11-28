@@ -253,3 +253,84 @@ export function wahSVG(marks) {
   </g>
 </svg>`;
 }
+
+// ---------------------------------------------------------------- brass
+// Shared layout (1000 x 820): the instrument on top, big "breath" pads (one per natural harmonic) along the bottom.
+// Valves are drawn on the instrument; hold them to lower the note (1st: -2, 2nd: -1, 3rd: -3 semitones).
+export const BRASS_VIEW = '0 0 1000 820';
+// Defined once, outside the (hidden) tabs, so every brass drawing can use them.
+export const BRASS_DEFS = `<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+  <linearGradient id="b-brass" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff0b0"/><stop offset=".35" stop-color="#f3c14a"/><stop offset=".7" stop-color="#c8901e"/><stop offset="1" stop-color="#8a5a0c"/></linearGradient>
+  <radialGradient id="b-cap" cx="40%" cy="35%" r="70%"><stop offset="0" stop-color="#fffdf2"/><stop offset=".6" stop-color="#e9dfc4"/><stop offset="1" stop-color="#a8956a"/></radialGradient>
+  <linearGradient id="b-silver" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fdfdfd"/><stop offset=".5" stop-color="#b9c0c8"/><stop offset="1" stop-color="#6f7984"/></linearGradient>
+</defs></svg>`;
+const tube = (d, w) => `<g fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="${d}" stroke="#5a3a06" stroke-width="${w + 6}"/><path d="${d}" stroke="#d9a531" stroke-width="${w}"/><path d="${d}" stroke="#ffe9a0" stroke-width="${Math.max(3, w * 0.3)}" opacity=".75"/></g>`;
+const valve = (n, x, top, bottom) => `
+  <rect x="${x}" y="${top}" width="56" height="${bottom - top}" rx="12" fill="url(#b-brass)" stroke="#5a3a06" stroke-width="4"/>
+  <rect x="${x + 4}" y="${top + 16}" width="48" height="10" fill="#8a5a0c" opacity=".5"/><rect x="${x + 4}" y="${bottom - 26}" width="48" height="10" fill="#8a5a0c" opacity=".5"/>
+  <g class="valve" data-v="${n}">
+    <circle class="hit" cx="${x + 28}" cy="${top - 70}" r="64"/>
+    <g class="vmove"><rect x="${x + 20}" y="${top - 60}" width="16" height="64" fill="url(#b-silver)"/>
+    <ellipse cx="${x + 28}" cy="${top - 56}" rx="46" ry="16" fill="#8a7a55"/><ellipse cx="${x + 28}" cy="${top - 64}" rx="46" ry="16" fill="url(#b-cap)" stroke="#6b5a30" stroke-width="3"/>
+    <text class="vlb" x="${x + 28}" y="${top - 62}">${n}</text></g>
+  </g>`;
+const pads = (notes) => notes.map((m, i) => {
+  const w = 940 / notes.length;
+  const x = 30 + i * w;
+  return `<g class="bpad" data-p="${i}"><rect class="hit" x="${x}" y="580" width="${w}" height="210"/><rect class="pd" x="${x + 8}" y="600" width="${w - 16}" height="180" rx="28"/><text class="lb" x="${x + w / 2}" y="692" data-n="${m}"></text></g>`;
+}).join('');
+
+export function trumpetSVG(partials) {
+  return `<svg class="art" viewBox="${BRASS_VIEW}">
+  <text class="bnote" x="40" y="80"></text>
+  ${tube('M360 300C290 300 270 440 360 440L620 440C710 440 710 300 620 300', 24)}
+  ${tube('M616 350C700 350 700 400 616 400', 16)}
+  <path d="M40 278L130 292L130 308L40 322Z" fill="url(#b-silver)" stroke="#5a5f66" stroke-width="3"/>
+  ${tube('M130 300L400 300', 18)}
+  ${tube('M616 250L800 250', 24)}
+  <path d="M800 236C880 228 920 160 958 96L972 404C920 340 880 272 800 264Z" fill="url(#b-brass)" stroke="#5a3a06" stroke-width="5"/>
+  <ellipse cx="966" cy="250" rx="20" ry="156" fill="#8a5a0c" stroke="#5a3a06" stroke-width="5"/>
+  ${valve(1, 400, 220, 460)}${valve(2, 480, 220, 460)}${valve(3, 560, 220, 460)}
+  ${pads(partials)}
+</svg>`;
+}
+
+export function tubaSVG(partials) {
+  return `<svg class="art" viewBox="${BRASS_VIEW}">
+  <text class="bnote" x="40" y="80"></text>
+  ${tube('M760 420C760 540 440 540 440 420L440 300', 70)}
+  <path d="M560 60C640 110 690 200 700 420L820 420C830 200 880 110 960 60Z" fill="url(#b-brass)" stroke="#5a3a06" stroke-width="6"/>
+  <ellipse cx="760" cy="60" rx="200" ry="34" fill="#8a5a0c" stroke="#5a3a06" stroke-width="6"/>
+  <ellipse cx="760" cy="56" rx="170" ry="22" fill="#3a2404"/>
+  ${tube('M440 300C440 250 400 250 360 250', 40)}
+  ${tube('M60 330L200 330', 18)}
+  <path d="M30 312L70 322L70 338L30 348Z" fill="url(#b-silver)" stroke="#5a5f66" stroke-width="3"/>
+  ${valve(1, 200, 250, 470)}${valve(2, 280, 250, 470)}${valve(3, 360, 250, 470)}
+  ${pads(partials)}
+</svg>`;
+}
+
+// Trombone: bell section on top, the slide below it. Press in the lanes underneath: left-right is the
+// slide position (1st at the left, 7th at the right, each lowering a semitone), the lane is the lip position.
+export const TRB = { x0: 160, x1: 960, y0: 380, lane: 105, travel: 330 };
+export function tromboneSVG(lanes) {
+  const marks = Array.from({ length: 7 }, (_, k) => TRB.x0 + (k / 6) * (TRB.x1 - TRB.x0));
+  return `<svg class="art" viewBox="${BRASS_VIEW}">
+  <text class="bnote" x="40" y="80"></text>
+  ${tube('M140 120C80 120 80 230 140 230', 20)}
+  ${tube('M140 120L800 120', 20)}
+  <path d="M800 108C880 100 912 52 944 16L956 224C912 188 880 140 800 132Z" fill="url(#b-brass)" stroke="#5a3a06" stroke-width="5"/>
+  <ellipse cx="950" cy="120" rx="16" ry="104" fill="#8a5a0c" stroke="#5a3a06" stroke-width="5"/>
+  <rect x="294" y="120" width="12" height="110" fill="url(#b-brass)"/>
+  <path d="M30 274L100 286L100 298L30 310Z" fill="url(#b-silver)" stroke="#5a5f66" stroke-width="3"/>
+  ${tube('M100 292L560 292', 12)}${tube('M140 230L560 230', 12)}
+  <g class="tslide">
+    ${tube('M380 230L600 230', 22)}${tube('M380 292L600 292', 22)}
+    ${tube('M600 230C664 230 664 292 600 292', 22)}
+    <rect x="392" y="222" width="18" height="80" rx="6" fill="url(#b-silver)" stroke="#5a5f66" stroke-width="3"/>
+  </g>
+  ${lanes.map((m, i) => `<g class="lane" data-l="${i}"><rect x="40" y="${TRB.y0 + i * TRB.lane + 6}" width="940" height="${TRB.lane - 12}" rx="26"/><text class="lb" x="96" y="${TRB.y0 + i * TRB.lane + TRB.lane / 2}" data-n="${m}"></text></g>`).join('')}
+  ${marks.map((x, k) => `<line class="tmark" x1="${x}" y1="${TRB.y0 + 10}" x2="${x}" y2="${TRB.y0 + 4 * TRB.lane - 10}"/><text class="tnum" x="${x}" y="${TRB.y0 - 14}">${k + 1}</text>`).join('')}
+  <circle class="tfinger" cx="${TRB.x0}" cy="${TRB.y0}" r="40"/>
+</svg>`;
+}

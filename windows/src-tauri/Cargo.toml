@@ -1,7 +1,7 @@
 [package]
 name = "music-room"
 version = "1.0.0"
-description = "Music Room — play eleven instruments"
+description = "Music Room — play fourteen instruments"
 authors = ["Your Name"]
 license = "MIT"
 edition = "2021"

@@ -1,7 +1,7 @@
 {
   "name": "Music Room",
   "short_name": "Music Room",
-  "description": "Play eleven instruments, learn songs and record multitrack jams.",
+  "description": "Play fourteen instruments, learn songs and record multitrack jams.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
