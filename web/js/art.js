@@ -56,9 +56,21 @@ export function guitarSVG() {
 // ---------------------------------------------------------------- violin
 // Violin lying sideways: scroll left, body right. Strings E (top) .. G (bottom).
 // Left hand: finger spots on the fingerboard. Right hand: the bowing zone between fingerboard and bridge.
-export const VIOLIN_VIEW = { wide: '0 0 1100 520', narrow: '170 96 700 328' };
+export const VIOLIN_VIEW = { wide: '0 0 1100 520', narrow: '118 96 752 352' };
 export const VLN_Y = [170, 230, 290, 350];
-const VLN_X = [250, 350, 450, 550];
+// Where the finger stops each semitone, as on a real fingerboard: the vibrating length shrinks by
+// 2^(-1/12) per semitone, so the spots get closer together up the neck. Index 0 (open string) sits by the pegs.
+const NUT = 206;
+const SCALE = 1155; // nut-to-bridge length in drawing units, so the 7th semitone lands just before the bow zone
+const VLN_X = Array.from({ length: 8 }, (_, j) => (j ? NUT + SCALE * (1 - 2 ** (-j / 12)) : 150));
+const vlnGap = (j) => {
+  if (!j) return 70;
+  const next = j < 7 ? VLN_X[j + 1] : 2 * VLN_X[7] - VLN_X[6];
+  return Math.min(66, (next - (j > 1 ? VLN_X[j - 1] : NUT)) / 2);
+};
+const isNat = (m) => ![1, 3, 6, 8, 10].includes(m % 12);
+// Beginners' tapes: 1st finger (whole tone), high 2nd (major third) and 3rd finger (fourth).
+const TAPES = [2, 4, 5];
 export const BOW_ZONE = { x0: 612, x1: 846, y0: 120, y1: 400 };
 
 export function violinSVG(rows) {
@@ -97,7 +109,15 @@ export function violinSVG(rows) {
   <rect x="852" y="148" width="16" height="224" rx="5" fill="url(#v-maple)"/>
   ${VLN_Y.map((y, r) => `<line x1="200" y1="${y}" x2="980" y2="${y}" stroke-width="${2.6 + r * 1.2}" class="vstr" data-r="${r}"/>`).join('')}
   ${VLN_Y.map((y, r) => `<text class="vname" x="186" y="${y + 1}">${names[r]}</text>`).join('')}
-  ${rows.map((notes, r) => notes.map((m, j) => `<g class="vn${j === 0 ? ' open' : ''}" data-k="vln" data-a="${m}" data-r="${r}"><rect class="hit" x="${VLN_X[j] - 50}" y="${VLN_Y[r] - 30}" width="100" height="60"/><rect class="pill" x="${VLN_X[j] - 36}" y="${VLN_Y[r] - 20}" width="72" height="40" rx="20"/>${lbl(m, VLN_X[j], VLN_Y[r] + 1)}</g>`).join('')).join('')}
+  ${TAPES.map((j) => `<rect x="${VLN_X[j] - 3}" y="${142 + j}" width="6" height="${236 - 2 * j}" fill="#f6efdc" opacity=".55"/>`).join('')}
+  ${rows.map((notes, r) => notes.map((m, j) => {
+    const x = VLN_X[j];
+    const w = vlnGap(j);
+    const nat = isNat(m);
+    const pw = nat ? w - 8 : w - 22;
+    const ph = nat ? 40 : 26;
+    return `<g class="vn${j === 0 ? ' open' : ''}${nat ? '' : ' acc'}" data-k="vln" data-a="${m}" data-r="${r}"><rect class="hit" x="${x - w / 2}" y="${VLN_Y[r] - 30}" width="${w}" height="60"/><rect class="pill" x="${x - pw / 2}" y="${VLN_Y[r] - ph / 2}" width="${pw}" height="${ph}" rx="${ph / 2}"/>${nat ? lbl(m, x, VLN_Y[r] + 1) : ''}</g>`;
+  }).join('')).join('')}
   <g class="bow" transform="translate(730 0)">
     <path d="M0 96L0 424" stroke="#f6efdc" stroke-width="7" stroke-linecap="round"/>
     <path d="M-16 86Q-26 260 -16 432" fill="none" stroke="url(#v-stick)" stroke-width="9" stroke-linecap="round"/>
@@ -108,28 +128,51 @@ export function violinSVG(rows) {
 }
 
 // ---------------------------------------------------------------- ocarina
-// Transverse ("sweet potato") ocarina: mouthpiece left, tail right. Low notes on the bottom row.
-export const OCARINA_VIEW = { wide: '0 0 1000 570', narrow: '190 40 720 500' };
+// A 12-hole alto C ocarina (the two small sub-holes left out): 8 finger holes on top, 2 thumb holes
+// underneath (drawn dashed). It is played with the note pads below; the holes show the real fingering
+// of the note — filled = covered.
+export const OCARINA_VIEW = { wide: '0 0 1000 570', narrow: '0 0 1000 570' };
+// [id, x, y, r] in the body's own coordinates. L = left hand (near the mouthpiece), R = right hand.
+const OCA_HOLES = [
+  ['Li', 330, 236, 30], ['Lm', 420, 200, 30], ['Lr', 510, 186, 30], ['Lp', 440, 300, 20],
+  ['Ri', 640, 186, 30], ['Rm', 730, 200, 30], ['Rr', 820, 236, 30], ['Rp', 760, 300, 20],
+  ['Lt', 400, 404, 28], ['Rt', 660, 404, 28],
+];
+// Covered holes for each note (pureocarinas.com, Asian 12-hole system).
+const L4 = ['Lt', 'Li', 'Lm', 'Lr', 'Lp'];
+export const OCA_FINGERING = {
+  60: [...L4, 'Rt', 'Ri', 'Rm', 'Rr', 'Rp'], 62: [...L4, 'Rt', 'Ri', 'Rm', 'Rr'], 64: [...L4, 'Rt', 'Ri', 'Rm'],
+  65: [...L4, 'Rt', 'Ri'], 67: [...L4, 'Rt'], 69: ['Lt', 'Li', 'Lm', 'Lp', 'Rt'], 71: ['Lt', 'Li', 'Lp', 'Rt'],
+  72: ['Lt', 'Lp', 'Rt'], 74: ['Lp', 'Rt'], 76: ['Lp'], 77: [],
+};
 
 export function ocarinaSVG(notes) {
   const body = 'M170 300C170 150 330 70 560 80C760 88 930 180 962 290C978 352 932 402 842 432C690 482 420 502 280 456C200 430 170 370 170 300Z';
-  const pos = notes.map((m, i) => (i < 6 ? [330 + i * 100, 372] : [380 + (i - 6) * 100, 226]));
+  const low = notes.filter((m) => m < 71);
+  const high = notes.filter((m) => m >= 71);
+  const padRow = (row, y) => row.map((m, i) => {
+    const w = 940 / 6;
+    const x = 30 + (i + (6 - row.length) / 2) * w;
+    return `<g class="opad" data-k="oca" data-a="${m}"><rect class="hit" x="${x}" y="${y}" width="${w}" height="104"/><rect class="pd" x="${x + 6}" y="${y + 6}" width="${w - 12}" height="92" rx="24"/>${lbl(m, x + w / 2, y + 54)}</g>`;
+  }).join('');
   return `<svg class="art" viewBox="${OCARINA_VIEW.wide}">
   <defs>
     <radialGradient id="o-glaze" cx="35%" cy="25%" r="80%"><stop offset="0" stop-color="#d8f3ff"/><stop offset=".25" stop-color="#7fcaf2"/><stop offset=".65" stop-color="#3a94d0"/><stop offset="1" stop-color="#1d5f93"/></radialGradient>
     <linearGradient id="o-mouth" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8fd3f7"/><stop offset="1" stop-color="#2c79b3"/></linearGradient>
     <radialGradient id="o-hole" cx="50%" cy="62%" r="60%"><stop offset="0" stop-color="#06131d"/><stop offset=".8" stop-color="#123650"/><stop offset="1" stop-color="#1d4c6e"/></radialGradient>
   </defs>
+  <g transform="translate(176 -34) scale(.66)">
   <path d="${body}" fill="#000" opacity=".35" transform="translate(8 16)"/>
   <path d="M232 300L70 318Q38 322 40 346Q42 370 70 374L240 388Z" fill="url(#o-mouth)" stroke="#1d5f93" stroke-width="3"/>
   <path d="${body}" fill="url(#o-glaze)"/>
   <path d="M260 190C340 120 470 104 600 112" fill="none" stroke="#fff" stroke-width="16" stroke-linecap="round" opacity=".45"/>
   <path d="M206 360C300 452 560 470 800 410" fill="none" stroke="#f7e08a" stroke-width="10" opacity=".7"/>
-  <path d="M206 384C300 474 560 492 800 432" fill="none" stroke="#f7e08a" stroke-width="5" opacity=".5"/>
   <rect x="214" y="262" width="58" height="36" rx="8" fill="#0b2233"/>
   <path d="M272 262l22 18l-22 18" fill="#5ab0e2"/>
   <path d="M954 280q34 -6 30 22q-4 26 -30 18" fill="none" stroke="#e8412c" stroke-width="8" stroke-linecap="round"/>
-  ${notes.map((m, i) => { const [x, y] = pos[i]; return `<g class="hole" data-k="oca" data-a="${m}"><circle class="hit" cx="${x}" cy="${y}" r="50"/><circle class="rim" cx="${x}" cy="${y}" r="44"/><circle class="in" cx="${x}" cy="${y}" r="38"/>${lbl(m, x, y + 2)}</g>`; }).join('')}
+  ${OCA_HOLES.map(([id, x, y, r]) => `<g class="ohole${id.endsWith('t') ? ' thumb' : ''}" data-h="${id}"><circle class="rim" cx="${x}" cy="${y}" r="${r + 6}"/><circle class="in" cx="${x}" cy="${y}" r="${r}"/></g>`).join('')}
+  </g>
+  ${padRow(high, 330)}${padRow(low, 446)}
 </svg>`;
 }
 
@@ -256,7 +299,7 @@ export function wahSVG(marks) {
 
 // ---------------------------------------------------------------- brass
 // Shared layout (1000 x 820): the instrument on top, big "breath" pads (one per natural harmonic) along the bottom.
-// Valves are drawn on the instrument; hold them to lower the note (1st: -2, 2nd: -1, 3rd: -3 semitones).
+// Valves are drawn on the instrument; hold them to lower the note (1st: -2, 2nd: -1, 3rd: -3, tuba 4th: -5 semitones).
 export const BRASS_VIEW = '0 0 1000 820';
 // Landscape phones: the picture shrinks and the pads / lanes move up beside it (see style.css).
 export const BRASS_VIEW_LAND = { pads: '0 0 1000 540', lanes: '0 0 1000 640' };
@@ -309,19 +352,24 @@ export function tubaSVG(partials) {
   <ellipse cx="760" cy="60" rx="200" ry="34" fill="#8a5a0c" stroke="#5a3a06" stroke-width="6"/>
   <ellipse cx="760" cy="56" rx="170" ry="22" fill="#3a2404"/>
   ${tube('M440 300C440 250 400 250 360 250', 40)}
-  ${tube('M60 330L200 330', 18)}
+  ${tube('M60 330L120 330', 18)}
   <path d="M30 312L70 322L70 338L30 348Z" fill="url(#b-silver)" stroke="#5a5f66" stroke-width="3"/>
-  ${valve(1, 200, 250, 470)}${valve(2, 280, 250, 470)}${valve(3, 360, 250, 470)}
+  ${valve(1, 120, 250, 470)}${valve(2, 196, 250, 470)}${valve(3, 272, 250, 470)}${valve(4, 348, 250, 470)}
   </g>
   <g class="b-pads">${pads(partials)}</g>
 </svg>`;
 }
 
 // Trombone: bell section on top, the slide below it. Press in the lanes underneath: left-right is the
-// slide position (1st at the left, 7th at the right, each lowering a semitone), the lane is the lip position.
-export const TRB = { x0: 160, x1: 960, y0: 380, lane: 105, travel: 330 };
+// slide (1st position at the left, 7th at the right). As on the real slide, each position is a little
+// farther from the last (the tube grows by 2^(1/12) per semitone). The lane is the lip position (harmonic).
+export const TRB = { x0: 160, x1: 960, y0: 380, lane: 84, travel: 330 };
+const TRB_EXT = 2 ** (6 / 12) - 1;
+/** Slide fraction (0 = 1st position, 1 = 7th) for a pitch drop in semitones, and back. */
+export const trbFrac = (semis) => (2 ** (semis / 12) - 1) / TRB_EXT;
+export const trbSemis = (frac) => 12 * Math.log2(1 + frac * TRB_EXT);
 export function tromboneSVG(lanes) {
-  const marks = Array.from({ length: 7 }, (_, k) => TRB.x0 + (k / 6) * (TRB.x1 - TRB.x0));
+  const marks = Array.from({ length: 7 }, (_, k) => TRB.x0 + trbFrac(k) * (TRB.x1 - TRB.x0));
   return `<svg class="art" viewBox="${BRASS_VIEW}">
   <text class="bnote" x="40" y="80"></text>
   <g class="b-art">
@@ -340,7 +388,8 @@ export function tromboneSVG(lanes) {
   </g>
   <g class="b-lanes">
   ${lanes.map((m, i) => `<g class="lane" data-l="${i}"><rect x="40" y="${TRB.y0 + i * TRB.lane + 6}" width="940" height="${TRB.lane - 12}" rx="26"/><text class="lb" x="96" y="${TRB.y0 + i * TRB.lane + TRB.lane / 2}" data-n="${m}"></text></g>`).join('')}
-  ${marks.map((x, k) => `<line class="tmark" x1="${x}" y1="${TRB.y0 + 10}" x2="${x}" y2="${TRB.y0 + 4 * TRB.lane - 10}"/><text class="tnum" x="${x}" y="${TRB.y0 - 14}">${k + 1}</text>`).join('')}
+  ${marks.map((x, k) => `<line class="tmark" x1="${x}" y1="${TRB.y0 + 10}" x2="${x}" y2="${TRB.y0 + lanes.length * TRB.lane - 10}"/><text class="tnum" x="${x}" y="${TRB.y0 - 14}">${k + 1}</text>`).join('')}
+  <circle class="tghost" cx="${TRB.x0}" cy="${TRB.y0}" r="34"/>
   <circle class="tfinger" cx="${TRB.x0}" cy="${TRB.y0}" r="40"/>
   </g>
 </svg>`;

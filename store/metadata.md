@@ -48,18 +48,18 @@ FOURTEEN INSTRUMENTS
 • Xylophone: two octaves of bright, colourful wooden bars, with a back row of sharps just like a real one
 • Glockenspiel: silvery bars with a long, shimmering ring, sharps included
 • Kalimba: the African "thumb piano", with the lowest note in the middle like the real one
-• Steel Pan: the sparkling sound of the Caribbean, laid out in rings like a real tenor pan
-• Ocarina: hold a hole for a long, gentle note and slide between holes to glide smoothly
-• Violin: played like the real one. Hold a finger spot with one hand and rub the bowing zone with the other; bow faster for a louder, singing tone
+• Steel Pan: the sparkling sound of the Caribbean, with all 29 notes laid out like a real tenor pan (circle of fifths, octaves inside)
+• Ocarina: hold a note for a long, gentle tone and slide to glide; the 12-hole ocarina shows which holes to cover
+• Violin: played like the real one. Stop the strings on a fingerboard spaced like the real thing (every semitone, with finger tapes) and rub the bowing zone with the other hand; bow faster for a louder, singing tone
 • Ao Tone: a singing origami penguin. Slide along the stem for the pitch and press its face to open the beak for a funny "wah"
-• Trumpet and tuba: blow a breath pad and hold the real three valves to change the note
-• Trombone: slide left and right for its famous smooth glide
+• Trumpet and tuba: choose a harmonic with the breath pads and hold the valves with real fingerings (the tuba has four); Song Mode shows which valves to press
+• Trombone: seven slide positions spaced like the real slide, for its famous smooth glide
 • Theremin: slide one finger to bend the pitch and volume, like the famous electronic instrument you play without touching
 • Drums: a full kit laid out like the real thing: bass drum, snare, hi-hat, two toms, floor tom, crash and ride
 • Guitar: any chord in any key (12 roots × 12 chord types) with fingering diagrams and a capo. Keep a song's chords in "My chords" and switch with one tap while you strum
 
 SONG MODE
-Pick a song and follow the glowing keys one note at a time. Finish to earn up to three stars. Tap "Listen" to hear how it goes first. Choose from 20 public-domain songs, from Twinkle, Twinkle, Little Star and Jingle Bells to Silent Night, Amazing Grace and Für Elise, each played back in its own rhythm. Song Mode works on the piano, xylophone, glockenspiel, kalimba, steel pan, ocarina and violin.
+Pick a song and follow the glowing keys one note at a time. Finish to earn up to three stars. Tap "Listen" to hear how it goes first. Choose from 20 public-domain songs, from Twinkle, Twinkle, Little Star and Jingle Bells to Silent Night, Amazing Grace and Für Elise, each played back in its own rhythm. Song Mode works on the piano, xylophone, glockenspiel, kalimba, steel pan, ocarina, violin and brass (low brass plays an octave or two down).
 
 RECORDER
 Record up to eight tracks, one on top of another. While you record a new part, the earlier tracks play along, so you can lay down drums, then guitar, then a melody. Mute or delete any track and play them all back together.
@@ -100,18 +100,18 @@ First release. Fourteen instruments, Song Mode and a recorder.
 ・木琴：カラフルな木のバーが2オクターブ。本物と同じく奥の段にシャープ（黒鍵にあたる音）つき
 ・鉄琴：キラキラと長く響く銀色のバー。シャープつき
 ・カリンバ：アフリカ生まれの「親指ピアノ」。本物と同じく真ん中がいちばん低い音
-・スティールパン：カリブ海のきらめく音色。本物と同じように音が円形に並んでいます
-・オカリナ：穴を押している間やさしい音が長く鳴り、指をすべらせるとなめらかに音が移ります
-・バイオリン：本物と同じ弾き方。片手で指板を押さえ、もう片方の手で弓のエリアをこすって鳴らします。速くこするほど大きく響きます
+・スティールパン：カリブ海のきらめく音色。本物のテナーパンと同じ5度圏の並びで29音
+・オカリナ：押している間やさしい音が長く鳴り、すべらせるとなめらかに移ります。12穴オカリナの運指も表示
+・バイオリン：本物と同じ弾き方。本物と同じ間隔の指板（半音ごと・テープ付き）を押さえ、もう片方の手で弓のエリアをこすって鳴らします。速くこするほど大きく響きます
 ・アオトーン：歌う折り紙ペンギン。茎をなぞって音の高さを変え、顔を押すとくちばしが開いて「ワウ」と鳴ります
-・トランペット・チューバ：息のパッドを押して吹き、本物と同じ3本のピストンで音を変えます
-・トロンボーン：スライドを左右に動かして、なめらかに音をつなげます
+・トランペット・チューバ：息のパッドで倍音を選び、本物と同じ運指でピストンを押します（チューバは4本）。お手本モードで押さえ方を表示
+・トロンボーン：本物と同じ間隔の7ポジションでスライドし、なめらかに音をつなげます
 ・テルミン：さわらずに演奏する電子楽器。指をすべらせて音の高さと大きさを変えられます
 ・ドラム：本物と同じ並びのドラムセット（バスドラム、スネア、ハイハット、タム2つ、フロアタム、クラッシュ、ライド）
 ・ギター：12の音×12種類のコードとカポで、どんなキーの曲も弾けます。押さえ方の図つき。曲のコードを「マイコード」に並べれば、演奏中は1タップで切り替え
 
 お手本モード
-曲を選んで、光る鍵盤を順番にタップ。最後まで弾くと最大3つの★がもらえます。「お手本を聴く」で先にメロディを確かめられます。収録曲は「きらきら星」「ジングルベル」「きよしこの夜」「さくらさくら」「エリーゼのために」など20曲。お手本はそれぞれの曲のリズムで流れます。ピアノ・木琴・鉄琴・カリンバ・スティールパン・オカリナ・バイオリンで遊べます。
+曲を選んで、光る鍵盤を順番にタップ。最後まで弾くと最大3つの★がもらえます。「お手本を聴く」で先にメロディを確かめられます。収録曲は「きらきら星」「ジングルベル」「きよしこの夜」「さくらさくら」「エリーゼのために」など20曲。お手本はそれぞれの曲のリズムで流れます。ピアノ・木琴・鉄琴・カリンバ・スティールパン・オカリナ・バイオリン・金管楽器で遊べます（低音の金管は1〜2オクターブ下で）。
 
 録音（多重録音）
 最大8トラックまで重ねて録音できます。新しいパートを録音している間、前のトラックが一緒に流れるので、ドラム、ギター、メロディと順番に重ねていけます。トラックごとにミュートや削除ができ、全部まとめて再生できます。
