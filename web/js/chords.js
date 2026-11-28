@@ -59,20 +59,23 @@ export function chordNotes(root, type, capo = 0) {
   return s ? s.map((f, i) => (f == null ? null : OPEN[i] + capo + f)) : [null, null, null, null, null, null];
 }
 
-/** A small chord diagram (strings vertical, nut on top). */
+/**
+ * A small chord diagram turned the same way as the guitar picture: nut on the left, frets to the
+ * right, low E string on top.
+ */
 export function diagramSVG(root, type) {
   const s = shape(root, type) || [];
   const fretted = s.filter((x) => x != null && x > 0);
   const lo = fretted.length ? Math.min(...fretted) : 1;
   const start = Math.max(...fretted, 0) <= 4 ? 1 : lo; // first fret shown
-  const x = (i) => 14 + i * 14;
-  const y = (f) => 22 + (f - start + 0.5) * 16;
-  return `<svg class="cdia" viewBox="0 0 98 110" aria-hidden="true">
-    ${start === 1 ? '<rect x="12" y="18" width="74" height="5" rx="1" class="nut"/>' : `<text x="94" y="${y(start) + 4}" class="fr">${start}</text>`}
-    ${[0, 1, 2, 3, 4].map((k) => `<line x1="14" x2="84" y1="${22 + k * 16}" y2="${22 + k * 16}"/>`).join('')}
-    ${[0, 1, 2, 3, 4, 5].map((i) => `<line x1="${x(i)}" x2="${x(i)}" y1="22" y2="86"/>`).join('')}
-    ${s.map((f, i) => (f == null ? `<text x="${x(i)}" y="14" class="mx">×</text>`
-      : f === 0 ? `<circle cx="${x(i)}" cy="10" r="4" class="op"/>`
-        : `<circle cx="${x(i)}" cy="${y(f)}" r="5.5" class="dot"/>`)).join('')}
+  const y = (i) => 12 + i * 13;
+  const x = (f) => 24 + (f - start + 0.5) * 22;
+  return `<svg class="cdia" viewBox="0 0 120 96" aria-hidden="true">
+    ${start === 1 ? '<rect x="20" y="10" width="5" height="69" rx="1" class="nut"/>' : `<text x="${x(start)}" y="93" class="fr">${start}</text>`}
+    ${[0, 1, 2, 3, 4].map((k) => `<line y1="12" y2="77" x1="${24 + k * 22}" x2="${24 + k * 22}"/>`).join('')}
+    ${[0, 1, 2, 3, 4, 5].map((i) => `<line y1="${y(i)}" y2="${y(i)}" x1="24" x2="112"/>`).join('')}
+    ${s.map((f, i) => (f == null ? `<text x="10" y="${y(i) + 4}" class="mx">×</text>`
+      : f === 0 ? `<circle cx="10" cy="${y(i)}" r="4" class="op"/>`
+        : `<circle cx="${x(f)}" cy="${y(i)}" r="5.5" class="dot"/>`)).join('')}
   </svg>`;
 }
