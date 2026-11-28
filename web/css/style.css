@@ -17,6 +17,8 @@
   :root { --bg: #1b1024; --ink: #fff1d0; --panel: #2b1a3a; --line: #fff1d022; --track: #ffffff1f; }
 }
 
+:root { --chrome: 230px; --avail: calc(100vh - var(--chrome)); }
+@supports (height: 100dvh) { :root { --avail: calc(100dvh - var(--chrome)); } }
 * { box-sizing: border-box; min-width: 0; }
 html { -webkit-text-size-adjust: 100%; }
 body {
@@ -389,4 +391,53 @@ select { font-weight: 500; background: var(--panel); max-width: 100%; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
+}
+
+/* ---- Fit every instrument in the visible height (phones in landscape, short windows) ----
+   --avail is the screen height left under the header and tabs. Width-sized instruments get a
+   max-width from their aspect ratio; height-sized ones get a max-height. */
+.piano { max-height: calc(var(--avail) - 96px); }
+.bars { max-height: calc(var(--avail) - 56px); }
+.kal { max-height: var(--avail); }
+.thr { max-height: var(--avail); }
+.wah { max-height: var(--avail); }
+.pan { max-width: calc(var(--avail) - 56px); }
+.drums { max-width: min(100%, calc(var(--avail) * 16 / 11)); }
+.oca { max-width: calc(var(--avail) * 1000 / 570); }
+.vln { max-width: calc(var(--avail) * 1100 / 520); }
+.gtr { max-width: calc((var(--avail) - 56px) * 1200 / 520); }
+.brass { max-width: calc(var(--avail) * 1000 / 820); min-width: 0; }
+@media (max-width: 600px) {
+  .drums { max-width: min(100%, var(--avail)); }
+  .oca { max-width: calc(var(--avail) * 720 / 500); }
+  .vln { max-width: calc(var(--avail) * 700 / 328); }
+  .gtr { max-width: calc((var(--avail) - 110px) * 660 / 520); }
+}
+
+/* Landscape phones: title and tabs become one slim bar so the instrument gets the screen. */
+@media (orientation: landscape) and (max-height: 540px) {
+  :root { --chrome: 118px; }
+  .wrap { padding-top: calc(env(safe-area-inset-top) + 6px); }
+  .top { align-items: center; margin-bottom: 4px; }
+  h1 { font-size: 22px; margin: 0; }
+  .lang { min-height: 34px; padding: 0 12px; font-size: 13px; }
+  .tabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-bottom: 6px; gap: 6px; }
+  .tabs::-webkit-scrollbar { display: none; }
+  .tabs button { min-height: 36px; padding: 0 14px; font-size: 14px; }
+  .stage { padding: 8px 10px; border-radius: 16px; }
+  .prow { margin-bottom: 4px; flex-wrap: nowrap; }
+  .kwrow { flex-wrap: nowrap; }
+  .oct { min-height: 34px; padding: 0 10px; font-size: 13px; }
+  .chords { margin-bottom: 4px; }
+  .chords button { min-height: 36px; }
+  #pscroll { padding: 12px 10px 8px; }
+  /* brass: smaller picture, pads / lanes moved up under it (viewBox switched in JS) */
+  .brass { aspect-ratio: 1000 / 540; width: min(100%, calc(var(--avail) * 1000 / 540)); max-width: none; }
+  #trb { aspect-ratio: 1000 / 640; width: min(100%, calc(var(--avail) * 1000 / 640)); }
+  .brass .b-art { transform: translate(200px, -20px) scale(.6); }
+  .brass .b-pads { transform: translateY(-250px); }
+  #trb .b-art { transform: translate(200px, -6px) scale(.6); }
+  #trb .b-lanes { transform: translateY(-176px); }
+  .drums { aspect-ratio: 2 / 1; width: min(100%, calc(var(--avail) * 2)); max-width: none; }
+  .drums .kpc { width: calc(var(--w) * 0.85%); }
 }

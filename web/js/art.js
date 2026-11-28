@@ -5,8 +5,8 @@
 const lbl = (m, x, y, cls = 'lb') => `<text class="${cls}" x="${x}" y="${y}" data-n="${m}"></text>`;
 
 /** Switch an SVG between its wide and phone viewBox, following the same 600px breakpoint as the CSS. */
-export function responsiveViewBox(svg, wide, narrow) {
-  const mq = matchMedia('(max-width: 600px)');
+export function responsiveViewBox(svg, wide, narrow, query = '(max-width: 600px)') {
+  const mq = matchMedia(query);
   const apply = () => svg.setAttribute('viewBox', mq.matches ? narrow : wide);
   mq.addEventListener?.('change', apply);
   apply();
@@ -258,6 +258,9 @@ export function wahSVG(marks) {
 // Shared layout (1000 x 820): the instrument on top, big "breath" pads (one per natural harmonic) along the bottom.
 // Valves are drawn on the instrument; hold them to lower the note (1st: -2, 2nd: -1, 3rd: -3 semitones).
 export const BRASS_VIEW = '0 0 1000 820';
+// Landscape phones: the picture shrinks and the pads / lanes move up beside it (see style.css).
+export const BRASS_VIEW_LAND = { pads: '0 0 1000 540', lanes: '0 0 1000 640' };
+export const LANDSCAPE = '(orientation: landscape) and (max-height: 540px)';
 // Defined once, outside the (hidden) tabs, so every brass drawing can use them.
 export const BRASS_DEFS = `<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
   <linearGradient id="b-brass" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff0b0"/><stop offset=".35" stop-color="#f3c14a"/><stop offset=".7" stop-color="#c8901e"/><stop offset="1" stop-color="#8a5a0c"/></linearGradient>
@@ -283,6 +286,7 @@ const pads = (notes) => notes.map((m, i) => {
 export function trumpetSVG(partials) {
   return `<svg class="art" viewBox="${BRASS_VIEW}">
   <text class="bnote" x="40" y="80"></text>
+  <g class="b-art">
   ${tube('M360 300C290 300 270 440 360 440L620 440C710 440 710 300 620 300', 24)}
   ${tube('M616 350C700 350 700 400 616 400', 16)}
   <path d="M40 278L130 292L130 308L40 322Z" fill="url(#b-silver)" stroke="#5a5f66" stroke-width="3"/>
@@ -291,13 +295,15 @@ export function trumpetSVG(partials) {
   <path d="M800 236C880 228 920 160 958 96L972 404C920 340 880 272 800 264Z" fill="url(#b-brass)" stroke="#5a3a06" stroke-width="5"/>
   <ellipse cx="966" cy="250" rx="20" ry="156" fill="#8a5a0c" stroke="#5a3a06" stroke-width="5"/>
   ${valve(1, 400, 220, 460)}${valve(2, 480, 220, 460)}${valve(3, 560, 220, 460)}
-  ${pads(partials)}
+  </g>
+  <g class="b-pads">${pads(partials)}</g>
 </svg>`;
 }
 
 export function tubaSVG(partials) {
   return `<svg class="art" viewBox="${BRASS_VIEW}">
   <text class="bnote" x="40" y="80"></text>
+  <g class="b-art">
   ${tube('M760 420C760 540 440 540 440 420L440 300', 70)}
   <path d="M560 60C640 110 690 200 700 420L820 420C830 200 880 110 960 60Z" fill="url(#b-brass)" stroke="#5a3a06" stroke-width="6"/>
   <ellipse cx="760" cy="60" rx="200" ry="34" fill="#8a5a0c" stroke="#5a3a06" stroke-width="6"/>
@@ -306,7 +312,8 @@ export function tubaSVG(partials) {
   ${tube('M60 330L200 330', 18)}
   <path d="M30 312L70 322L70 338L30 348Z" fill="url(#b-silver)" stroke="#5a5f66" stroke-width="3"/>
   ${valve(1, 200, 250, 470)}${valve(2, 280, 250, 470)}${valve(3, 360, 250, 470)}
-  ${pads(partials)}
+  </g>
+  <g class="b-pads">${pads(partials)}</g>
 </svg>`;
 }
 
@@ -317,6 +324,7 @@ export function tromboneSVG(lanes) {
   const marks = Array.from({ length: 7 }, (_, k) => TRB.x0 + (k / 6) * (TRB.x1 - TRB.x0));
   return `<svg class="art" viewBox="${BRASS_VIEW}">
   <text class="bnote" x="40" y="80"></text>
+  <g class="b-art">
   ${tube('M140 120C80 120 80 230 140 230', 20)}
   ${tube('M140 120L800 120', 20)}
   <path d="M800 108C880 100 912 52 944 16L956 224C912 188 880 140 800 132Z" fill="url(#b-brass)" stroke="#5a3a06" stroke-width="5"/>
@@ -329,8 +337,11 @@ export function tromboneSVG(lanes) {
     ${tube('M600 230C664 230 664 292 600 292', 22)}
     <rect x="392" y="222" width="18" height="80" rx="6" fill="url(#b-silver)" stroke="#5a5f66" stroke-width="3"/>
   </g>
+  </g>
+  <g class="b-lanes">
   ${lanes.map((m, i) => `<g class="lane" data-l="${i}"><rect x="40" y="${TRB.y0 + i * TRB.lane + 6}" width="940" height="${TRB.lane - 12}" rx="26"/><text class="lb" x="96" y="${TRB.y0 + i * TRB.lane + TRB.lane / 2}" data-n="${m}"></text></g>`).join('')}
   ${marks.map((x, k) => `<line class="tmark" x1="${x}" y1="${TRB.y0 + 10}" x2="${x}" y2="${TRB.y0 + 4 * TRB.lane - 10}"/><text class="tnum" x="${x}" y="${TRB.y0 - 14}">${k + 1}</text>`).join('')}
   <circle class="tfinger" cx="${TRB.x0}" cy="${TRB.y0}" r="40"/>
+  </g>
 </svg>`;
 }
