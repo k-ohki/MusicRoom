@@ -334,7 +334,7 @@ button:focus-visible, select:focus-visible { outline: 3px solid var(--acc); outl
 .capo b { min-width: 18px; text-align: center; font-size: 16px; }
 .cpanel { display: flex; gap: 12px; align-items: flex-start; margin: 8px 0 4px; padding: 10px; border-radius: 14px; background: #ffffff10; }
 .cpanel[hidden] { display: none; }
-.cdia { width: 98px; height: 110px; flex: none; }
+.cdia { width: 120px; height: 96px; flex: none; }
 .cdia line { stroke: var(--cream); stroke-width: 1.4; opacity: .7; }
 .cdia .nut { fill: var(--cream); }
 .cdia .dot { fill: var(--glow); }
