@@ -3,7 +3,7 @@
 import { isNatural, noteName, t } from './i18n.js';
 import { thereminFreq, wahMidi, warmPlucks } from './audio.js';
 import { ROOTS, TYPES, chordNotes, diagramSVG } from './chords.js';
-import { guitarSVG, GUITAR_VIEW, violinSVG, VIOLIN_VIEW, VLN_Y, BOW_ZONE, wahSVG, WAH_VIEW, STEM, HEAD, trumpetSVG, tubaSVG, tromboneSVG, TRB, BRASS_DEFS, BRASS_VIEW, BRASS_VIEW_LAND, LANDSCAPE, ocarinaSVG, OCARINA_VIEW, thereminSVG, DRUM_ART, DRUM_DEFS, responsiveViewBox } from './art.js';
+import { guitarSVG, GUITAR_VIEW, violinSVG, VIOLIN_VIEW, VLN_Y, BOW_ZONE, wahSVG, WAH_VIEW, STEM, HEAD, trumpetSVG, tubaSVG, tromboneSVG, TRB, trbFrac, trbSemis, BRASS_DEFS, BRASS_VIEW, BRASS_VIEW_LAND, LANDSCAPE, ocarinaSVG, OCARINA_VIEW, OCA_FINGERING, thereminSVG, DRUM_ART, DRUM_DEFS, responsiveViewBox } from './art.js';
 
 const $ = (s) => document.querySelector(s);
 const range = (lo, hi) => Array.from({ length: hi - lo + 1 }, (_, i) => lo + i);
@@ -30,20 +30,21 @@ export const guitarNotes = () => [...new Set(DEFAULT_PALETTE.flatMap((c) => { co
 const WHITES = range(48, 84).filter(isNatural); // theremin markings C3..C6
 const BARS = WHITES.filter((m) => m >= 60); // default xylophone / glockenspiel naturals C4..C6 (keyboard keys)
 const KALIMBA = range(60, 88).filter(isNatural); // C4..E6, 17 tines
-const PAN_OUTER = [60, 67, 62, 69, 64, 71, 65, 72];
-const PAN_INNER = [74, 79, 76, 81, 77, 83];
-const PAN_CENTER = 84;
+// Steel pan: a low-C tenor ("fourths and fifths") like real ones: going round the drum the notes
+// follow the circle of fifths, with the octave above just inside each note and a few top notes in the middle.
+const PAN_RINGS = [range(60, 71), range(72, 83), range(84, 88)]; // C4–B4 outside, C5–B5 middle, C6–E6 inside
 const OCARINA = range(60, 77).filter(isNatural); // C4..F5 written, 11 holes
-// Violin in first position: per string, the open note and three fingers (G, D, A, E strings).
-const VIOLIN = [[55, 57, 59, 60], [62, 64, 65, 67], [69, 71, 72, 74], [76, 77, 79, 81]];
+// Violin in first position: per string (G, D, A, E), the open note and every semitone up to the
+// 4th finger (which reaches the next string's open note, as on the real instrument).
+const VIOLIN = [55, 62, 69, 76].map((open) => range(open, open + 7));
 
 export const NOTES = {
   xylo: BARS,
   glock: BARS,
   kalimba: KALIMBA,
-  pan: [...PAN_OUTER, ...PAN_INNER, PAN_CENTER].sort((a, b) => a - b),
+  pan: PAN_RINGS.flat().filter(isNatural), // hardware keys: naturals
   oca: OCARINA,
-  vln: VIOLIN.flat(),
+  vln: [...new Set(VIOLIN.flat())].filter(isNatural).sort((a, b) => a - b), // hardware keys: naturals
 };
 
 const label = (m, oct = false) => `<span data-n="${m}"${oct ? ' data-oct' : ''}></span>`;
@@ -259,13 +260,14 @@ function buildKalimba() {
 function buildPan() {
   const pad = (m, ang, r, size) => {
     const deg = (ang * 180) / Math.PI + 90;
-    return `<div class="pn" data-k="pan" data-a="${m}" style="left:${50 + r * Math.cos(ang)}%;top:${50 + r * Math.sin(ang)}%;width:${size}%;height:${size * 1.15}%;transform:translate(-50%,-50%) rotate(${deg}deg)"><span style="transform:rotate(${-deg}deg)">${label(m)}</span></div>`;
+    return `<div class="pn${isNatural(m) ? '' : ' acc'}" data-k="pan" data-a="${m}" style="left:${50 + r * Math.cos(ang)}%;top:${50 + r * Math.sin(ang)}%;width:${size}%;height:${size * 1.15}%;transform:translate(-50%,-50%) rotate(${deg}deg)"><span style="transform:rotate(${-deg}deg)">${label(m)}</span></div>`;
   };
-  const top = -Math.PI / 2;
+  const angle = (m) => (((m % 12) * 7) % 12) / 12 * 2 * Math.PI - Math.PI / 2; // C at the top, G next, then D…
+  const [outer, middle, inner] = PAN_RINGS;
   $('#pan').innerHTML =
-    PAN_OUTER.map((m, i) => pad(m, (i / 8) * 2 * Math.PI + top, 37, 19)).join('') +
-    PAN_INNER.map((m, i) => pad(m, ((i + 0.5) / 6) * 2 * Math.PI + top, 19.5, 13)).join('') +
-    pad(PAN_CENTER, top, 0, 11);
+    outer.map((m) => pad(m, angle(m), 39, 16)).join('') +
+    middle.map((m) => pad(m, angle(m), 23.8, 10.5)).join('') +
+    inner.map((m) => pad(m, angle(m), 10.5, 8.5)).join('');
 }
 
 function buildDrums() {
@@ -496,15 +498,27 @@ export function showHeld(kind, [phase, midi]) {
   if (phase === 'v') return;
   document.querySelectorAll(`[data-k="${kind}"].held`).forEach((el) => el.classList.remove('held'));
   if (phase === 's') document.querySelector(`[data-k="${kind}"][data-a="${midi}"]`)?.classList.add('held');
+  if (kind === 'oca') ocaShow(phase === 's' ? midi : null);
 }
 
-/** Ocarina: two rows, each rising left to right: low notes (C4–A4) below, high notes (B4–F5) above. */
+/**
+ * Ocarina: note pads in two rows (low C4–A4 below, high B4–F5 above); the ocarina above them shows
+ * which holes a player would cover for the note sounding (or, in Song Mode, the next note).
+ */
 function buildOcarina(hit) {
   const box = $('#oca');
   box.innerHTML = ocarinaSVG(OCARINA);
   responsiveViewBox(box.querySelector('svg'), OCARINA_VIEW.wide, OCARINA_VIEW.narrow);
   bindHeld(box, 'oca', hit);
+  const holes = [...box.querySelectorAll('.ohole')];
+  const paint = (cls, m) => {
+    const cover = new Set(OCA_FINGERING[m] || []);
+    holes.forEach((el) => el.classList.toggle(cls, m != null && cover.has(el.dataset.h)));
+  };
+  fingerHints.oca = (m) => paint('ghost', m);
+  ocaShow = (m) => paint('cov', m);
 }
+let ocaShow = () => {};
 
 /**
  * Violin, played like the real thing:
@@ -712,45 +726,90 @@ function openBeak(box, a) {
 
 // ---------------------------------------------------------------- brass
 // Natural notes (harmonics) available without valves, low to high.
-const TRUMPET_PARTIALS = [60, 67, 72, 76, 79, 84]; // C4 G4 C5 E5 G5 C6
-const TUBA_PARTIALS = [36, 43, 48, 52, 55, 60]; // C2 G2 C3 E3 G3 C4
-const TROMBONE_LANES = [65, 62, 58, 53]; // lanes top to bottom: F4 D4 B♭3 F3 in 1st position
-const VALVE_DROP = { 1: 2, 2: 1, 3: 3 };
+const TRUMPET_PARTIALS = [60, 67, 72, 76, 79, 84]; // C4 G4 C5 E5 G5 C6 (C trumpet)
+const TUBA_PARTIALS = [36, 43, 48, 52, 55, 60]; // C2 G2 C3 E3 G3 C4 (C tuba)
+const TROMBONE_LANES = [65, 62, 58, 53, 46]; // lanes top to bottom in 1st position: F4 D4 B♭3 F3 B♭2
+const VALVE_DROP = { 1: 2, 2: 1, 3: 3, 4: 5 };
+// The fingering players learn for each drop in semitones (1+2 rather than 3; on the tuba the 4th valve replaces 1+3).
+const FINGERING = { 0: [], 1: [2], 2: [1], 3: [1, 2], 4: [2, 3], 5: [1, 3], 6: [1, 2, 3] };
+const FINGERING4 = { ...FINGERING, 5: [4], 6: [2, 4], 7: [1, 4], 8: [1, 2, 4], 9: [2, 3, 4], 10: [1, 3, 4], 11: [1, 2, 3, 4] };
+const VALVE_BRASS = {
+  tpt: { partials: TRUMPET_PARTIALS, fingering: FINGERING, maxDrop: 6 },
+  tba: { partials: TUBA_PARTIALS, fingering: FINGERING4, maxDrop: 11 },
+};
+
+/** Standard fingering of a note: which harmonic (pad) and which valves; null if out of range. */
+function brassFingering(kind, m) {
+  const b = VALVE_BRASS[kind];
+  const p = b.partials.findIndex((n) => n >= m && n - m <= b.maxDrop);
+  return p < 0 ? null : { p, valves: b.fingering[b.partials[p] - m] };
+}
+
+/** Every note a brass instrument can play (used by Song Mode). */
+export function brassNotes(kind) {
+  const set = new Set();
+  if (kind === 'trb') TROMBONE_LANES.forEach((m) => { for (let k = 0; k <= 6; k++) set.add(m - k); });
+  else VALVE_BRASS[kind].partials.forEach((m) => { for (let k = 0; k <= VALVE_BRASS[kind].maxDrop; k++) set.add(m - k); });
+  return set;
+}
+
+const fingerHints = {}; // kind -> (midi | null) => void, set by the builders
+
+/** Song Mode: show how to play the next note (brass: pad + valves or lane + slide position; ocarina: holes). */
+export function fingerHint(kind, m) { fingerHints[kind]?.(m); }
 
 /**
- * Trumpet / tuba, played like the real thing: hold a breath pad (bottom) to blow a natural note,
- * and hold valves (on the instrument) to lower it — valve 1: 2 semitones, 2: 1, 3: 3.
- * With a mouse, a click on a valve keeps it down until clicked again.
+ * Trumpet / tuba, played like the real thing: hold a breath pad (bottom) to blow a harmonic — on the
+ * real instrument the lips choose it — and hold valves (on the instrument) to lower it: valve 1 by
+ * 2 semitones, 2 by 1, 3 by 3 (tuba 4th: 5). The pads always show the note they would sound with
+ * the valves held now. With a mouse, a click on a valve keeps it down until clicked again.
  */
-function buildValveBrass(kind, svgHtml, partials, hit) {
+function buildValveBrass(kind, svgHtml, hit) {
+  const { partials } = VALVE_BRASS[kind];
   const box = $(`#${kind}`);
   box.innerHTML = svgHtml;
   responsiveViewBox(box.querySelector('svg'), BRASS_VIEW, BRASS_VIEW_LAND.pads, LANDSCAPE);
+  const padEls = [...box.querySelectorAll('.bpad')];
+  const padLabels = padEls.map((el) => el.querySelector('.lb'));
+  const valveEls = [...box.querySelectorAll('.valve')];
   const down = new Map(); // pointerId -> { type: 'pad', i } | { type: 'valve', v }
   const latched = new Set();
   let sounding = null;
+  let shownDrop = -1;
   const valvesDown = () => {
     const v = new Set(latched);
     down.forEach((d) => { if (d.type === 'valve') v.add(d.v); });
     return v;
   };
   const padNow = () => [...down.values()].filter((d) => d.type === 'pad').pop();
-  const render = () => {
+  const render = (drop) => {
     const v = valvesDown();
-    box.querySelectorAll('.valve').forEach((el) => el.classList.toggle('down', v.has(Number(el.dataset.v))));
+    valveEls.forEach((el) => el.classList.toggle('down', v.has(Number(el.dataset.v))));
     const pad = padNow();
-    box.querySelectorAll('.bpad').forEach((el) => el.classList.toggle('on', pad != null && Number(el.dataset.p) === pad.i));
+    padEls.forEach((el, i) => el.classList.toggle('on', pad != null && i === pad.i));
+    if (drop !== shownDrop) { // relabel the pads: what each would sound with these valves
+      shownDrop = drop;
+      padLabels.forEach((el, i) => { el.dataset.n = partials[i] - drop; el.textContent = noteName(partials[i] - drop); });
+    }
   };
-  const sound = () => {
+  const sound = (tongued = false) => {
     const pad = padNow();
+    const drop = [...valvesDown()].reduce((sum, v) => sum + VALVE_DROP[v], 0);
     if (!pad) {
       if (sounding != null) { sounding = null; hit(kind, ['e']); }
     } else {
-      const drop = [...valvesDown()].reduce((sum, v) => sum + VALVE_DROP[v], 0);
       const m = partials[pad.i] - drop;
-      if (m !== sounding) { sounding = m; hit(kind, ['s', m]); }
+      if (m !== sounding || tongued) { sounding = m; hit(kind, ['s', m, 1, tongued ? 1 : 0]); }
     }
-    render();
+    render(drop);
+  };
+  fingerHints[kind] = (m) => {
+    padEls.forEach((el) => el.classList.remove('next'));
+    valveEls.forEach((el) => el.classList.remove('next'));
+    const f = m == null ? null : brassFingering(kind, m);
+    if (!f) return;
+    padEls[f.p].classList.add('next');
+    f.valves.forEach((v) => valveEls[v - 1].classList.add('next'));
   };
   box.addEventListener('pointerdown', (e) => {
     e.preventDefault();
@@ -760,10 +819,11 @@ function buildValveBrass(kind, svgHtml, partials, hit) {
     if (valve) {
       const v = Number(valve.dataset.v);
       if (e.pointerType === 'mouse') { if (latched.has(v)) latched.delete(v); else latched.add(v); } else down.set(e.pointerId, { type: 'valve', v });
+      sound();
     } else if (pad) {
       down.set(e.pointerId, { type: 'pad', i: Number(pad.dataset.p) });
+      sound(true); // a new breath "tongues" the note
     }
-    sound();
   });
   box.addEventListener('pointermove', (e) => {
     const d = down.get(e.pointerId);
@@ -774,9 +834,13 @@ function buildValveBrass(kind, svgHtml, partials, hit) {
   const lift = (e) => { if (down.delete(e.pointerId)) sound(); };
   box.addEventListener('pointerup', lift);
   box.addEventListener('pointercancel', lift);
+  render(0);
 }
 
-/** Trombone: press in the lanes; left-right moves the slide (continuous pitch), the lane is the lip position. */
+/**
+ * Trombone: press in the lanes; left-right moves the slide (continuous pitch, positions spaced as on
+ * the real slide, with a gentle pull toward each position), the lane is the lip position.
+ */
 function buildTrombone(hit) {
   const box = $('#trb');
   box.innerHTML = tromboneSVG(TROMBONE_LANES);
@@ -785,19 +849,36 @@ function buildTrombone(hit) {
   const lanesG = box.querySelector('.b-lanes');
   const slide = box.querySelector('.tslide');
   const dot = box.querySelector('.tfinger');
+  const ghost = box.querySelector('.tghost');
+  const laneEls = [...box.querySelectorAll('.lane')];
+  const span = TRB.x1 - TRB.x0;
   // Coordinates inside the lanes group, wherever the layout has moved it.
   const toSvg = (e) => new DOMPoint(e.clientX, e.clientY).matrixTransform(lanesG.getScreenCTM().inverse());
   let id = null;
   let last = null;
   const play = (p, start) => {
-    const pos = Math.min(1, Math.max(0, (p.x - TRB.x0) / (TRB.x1 - TRB.x0)));
-    const lane = Math.min(3, Math.max(0, Math.floor((p.y - TRB.y0) / TRB.lane)));
-    const m = Math.round((TROMBONE_LANES[lane] - pos * 6) * 100) / 100;
-    slide.setAttribute('transform', `translate(${pos * TRB.travel} 0)`);
-    dot.setAttribute('cx', TRB.x0 + pos * (TRB.x1 - TRB.x0));
+    const frac = Math.min(1, Math.max(0, (p.x - TRB.x0) / span));
+    const lane = Math.min(TROMBONE_LANES.length - 1, Math.max(0, Math.floor((p.y - TRB.y0) / TRB.lane)));
+    let semis = trbSemis(frac);
+    const near = Math.round(semis);
+    if (Math.abs(semis - near) < 0.25) semis = near + (semis - near) * 0.3; // easier to land in tune
+    const m = Math.round((TROMBONE_LANES[lane] - semis) * 100) / 100;
+    slide.setAttribute('transform', `translate(${frac * TRB.travel} 0)`);
+    dot.setAttribute('cx', TRB.x0 + frac * span);
     dot.setAttribute('cy', TRB.y0 + (lane + 0.5) * TRB.lane);
-    box.querySelectorAll('.lane').forEach((el) => el.classList.toggle('on', Number(el.dataset.l) === lane));
-    if (start || Math.abs(m - last) >= 0.02) { last = m; hit('trb', ['s', m]); }
+    laneEls.forEach((el, i) => el.classList.toggle('on', i === lane));
+    if (start || Math.abs(m - last) >= 0.02) { last = m; hit('trb', ['s', m, 1, start ? 1 : 0]); }
+  };
+  fingerHints.trb = (m) => {
+    laneEls.forEach((el) => el.classList.remove('next'));
+    ghost.classList.remove('on');
+    if (m == null) return;
+    const lane = TROMBONE_LANES.findIndex((n) => n >= m && n - m <= 6); // the closest position wins
+    if (lane < 0) return;
+    laneEls[lane].classList.add('next');
+    ghost.setAttribute('cx', TRB.x0 + trbFrac(TROMBONE_LANES[lane] - m) * span);
+    ghost.setAttribute('cy', TRB.y0 + (lane + 0.5) * TRB.lane);
+    ghost.classList.add('on');
   };
   box.addEventListener('pointerdown', (e) => {
     const p = toSvg(e);
@@ -813,7 +894,7 @@ function buildTrombone(hit) {
     if (e.pointerId !== id) return;
     id = null;
     dot.classList.remove('on');
-    box.querySelectorAll('.lane.on').forEach((el) => el.classList.remove('on'));
+    laneEls.forEach((el) => el.classList.remove('on'));
     hit('trb', ['e']);
   };
   box.addEventListener('pointerup', lift);
@@ -838,8 +919,8 @@ export function buildInstruments(hit) {
   buildViolin(hit);
   buildWah(hit);
   document.body.insertAdjacentHTML('afterbegin', BRASS_DEFS);
-  buildValveBrass('tpt', trumpetSVG(TRUMPET_PARTIALS), TRUMPET_PARTIALS, hit);
-  buildValveBrass('tba', tubaSVG(TUBA_PARTIALS), TUBA_PARTIALS, hit);
+  buildValveBrass('tpt', trumpetSVG(TRUMPET_PARTIALS), hit);
+  buildValveBrass('tba', tubaSVG(TUBA_PARTIALS), hit);
   buildTrombone(hit);
   const guitar = buildGuitar(hit);
   return { guitar };

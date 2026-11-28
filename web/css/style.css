@@ -197,6 +197,7 @@ button:focus-visible, select:focus-visible { outline: 3px solid var(--acc); outl
   box-shadow: 0 0 0 2px #59626d, 0 0 0 4px #ffffff55, inset 0 4px 6px #fff, inset 0 -5px 8px #0004;
   color: #2a1838; font-size: 13px; font-weight: 800;
 }
+.pn.acc { background: radial-gradient(circle at 50% 36%, #f4f6f8, #c9d1d9 40%, #8f99a4 75%, #75808c); }
 .pn.on { filter: brightness(1.25) drop-shadow(0 0 12px #fff); }
 
 /* ocarina + violin: SVG illustrations with playable spots inside */
@@ -206,15 +207,21 @@ button:focus-visible, select:focus-visible { outline: 3px solid var(--acc); outl
 .art { display: block; width: 100%; height: 100%; overflow: visible; }
 .art text { font-family: inherit; font-weight: 800; text-anchor: middle; dominant-baseline: middle; pointer-events: none; }
 .hit { fill: transparent; }
-.hole .rim { fill: #5ab0e2; }
-.hole .in { fill: url(#o-hole); transition: fill .08s; }
-.hole .lb { fill: #d7efff; font-size: 26px; }
-.hole.held .in { fill: #ffd84a; }
-.hole.held .rim { fill: #fff6c2; filter: drop-shadow(0 0 10px #ffd84a); }
-.hole.held .lb { fill: #4a3300; }
-.hole.next .rim { fill: var(--glow); }
+.ohole .rim { fill: #5ab0e2; }
+.ohole .in { fill: url(#o-hole); }
+.ohole.thumb .rim { fill: none; stroke: #d7efff; stroke-width: 5; stroke-dasharray: 10 8; }
+.ohole.thumb .in { opacity: .6; }
+.ohole.cov .in { fill: #f2b48a; opacity: 1; }
+.ohole.cov .rim { fill: #ffe2c9; }
+.ohole.ghost .rim { fill: var(--glow); stroke: var(--glow); }
+.opad .pd { fill: #ffffff18; stroke: #ffffff55; stroke-width: 3; }
+.opad .lb { fill: var(--cream); font-size: 34px; }
+.opad.held .pd { fill: #ffd84a; stroke: #ffd84a; }
+.opad.held .lb { fill: #2a1838; }
+.opad.next .pd { stroke: var(--glow); stroke-width: 8; }
 .vn .pill { fill: #f5e9cf; filter: drop-shadow(0 2px 0 #0008); transition: fill .08s; }
 .vn.open .pill { fill: #c9e9ff; }
+.vn.acc .pill { fill: #d8c7a6; }
 .vn .lb { fill: #2a1838; font-size: 21px; }
 .vn.held .pill { fill: #ffd84a; filter: drop-shadow(0 0 10px #ffd84a); }
 .vn.next .pill { stroke: var(--glow); stroke-width: 6; }
@@ -231,7 +238,7 @@ button:focus-visible, select:focus-visible { outline: 3px solid var(--acc); outl
 .wfinger.on { opacity: .9; }
 .wmouth { transform: scaleY(.05); transition: transform .08s; }
 .wjaw { transition: transform .08s; }
-.hole.next, .vn.next { animation: none; }
+.vn.next { animation: none; }
 @media (max-width: 600px) {
   .oca { aspect-ratio: 720 / 500; }
   .vln { aspect-ratio: 700 / 328; }
@@ -255,6 +262,11 @@ button:focus-visible, select:focus-visible { outline: 3px solid var(--acc); outl
 .tnum { fill: var(--cream); font-size: 24px; font-weight: 800; text-anchor: middle; opacity: .7; }
 .tfinger { fill: #ffd84a; opacity: 0; filter: drop-shadow(0 0 10px #ffd84a); pointer-events: none; }
 .tfinger.on { opacity: .9; }
+.tghost { fill: none; stroke: var(--glow); stroke-width: 6; opacity: 0; pointer-events: none; }
+.tghost.on { opacity: 1; animation: blink 1s ease-in-out infinite; }
+.lane.next rect { stroke: var(--glow); }
+.bpad.next .pd { stroke: var(--glow); stroke-width: 8; }
+.valve.next ellipse:last-of-type { stroke: var(--glow); stroke-width: 8; }
 .tslide { transition: transform .03s linear; }
 
 /* theremin */

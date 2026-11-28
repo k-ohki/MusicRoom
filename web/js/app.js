@@ -3,14 +3,15 @@ import { getLang, setLang, onLangChange, t, noteName } from './i18n.js';
 import { play, unlock, suspend, prepare, wake, warmPlucks } from './audio.js';
 import { SONGS } from './songs.js';
 import * as db from './storage.js';
-import { buildInstruments, onKeysRebuilt, relabelNotes, showTheremin, showHeld, showWah, showBrass, NOTES, DRUM_PADS, guitarNotes } from './instruments.js';
+import { buildInstruments, onKeysRebuilt, relabelNotes, showTheremin, showHeld, showWah, showBrass, brassNotes, fingerHint, NOTES, DRUM_PADS, guitarNotes } from './instruments.js';
 
 const $ = (s) => document.querySelector(s);
 
 const TABS = ['piano', 'xylo', 'glock', 'kalimba', 'pan', 'oca', 'vln', 'tpt', 'trb', 'tba', 'thr', 'wah', 'drum', 'guitar'];
 const BRASS = new Set(['tpt', 'trb', 'tba']);
-const SONG_MODE = new Set(['piano', 'xylo', 'glock', 'kalimba', 'pan', 'oca', 'vln']);
+const SONG_MODE = new Set(['piano', 'xylo', 'glock', 'kalimba', 'pan', 'oca', 'vln', 'tpt', 'trb', 'tba']);
 const HELD = new Set(['oca', 'vln']); // notes last while the finger stays down
+const SUSTAINED = new Set([...HELD, ...BRASS]); // their events are ['s', midi, ...] / ['e']
 
 const state = {
   cur: 'piano',
@@ -50,8 +51,15 @@ function hit(kind, arg, live = true, player = 'live') {
     setStatus('r_on', { n: state.rec.tracks.length + 1, c: state.rec.take.length });
   }
   if (state.game && !state.game.done && kind === state.cur && SONG_MODE.has(kind)) {
-    if (!HELD.has(kind)) checkNote(arg);
-    else if (arg[0] === 's') checkNote(arg[1]);
+    if (!SUSTAINED.has(kind)) checkNote(arg);
+    else if (arg[0] === 's' && !BRASS.has(kind)) checkNote(arg[1]);
+    else if (arg[0] === 's') {
+      // Brass: a slur (valves / slide moving under one breath) only counts when it lands on the
+      // note; a newly tongued note always counts.
+      const m = Math.round(arg[1]);
+      const inTune = Math.abs(arg[1] - m) < 0.2;
+      if (arg[3] ? true : inTune && m === state.game.notes[state.game.i]) checkNote(inTune ? m : NaN);
+    }
   }
 }
 
@@ -72,6 +80,7 @@ function showTab(kind) {
   const songMode = SONG_MODE.has(kind);
   $('#game').hidden = !songMode;
   if (songMode) renderSongs();
+  if (songMode && state.game) state.game.notes = songNotes(SONGS[Number($('#song').value)], kind); // same tune, this instrument's octave
   markNext();
   $(`#t-${kind}`)?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   try { localStorage.setItem('musicroom.tab', kind); } catch { /* ignore */ }
@@ -80,8 +89,12 @@ function showTab(kind) {
 // ---------- Song Mode ----------
 function markNext() {
   document.querySelectorAll('.next').forEach((el) => el.classList.remove('next'));
+  const HINTED = [...BRASS, 'oca'];
+  HINTED.forEach((k) => fingerHint(k, null));
   const g = state.game;
   if (!g || g.done) return;
+  fingerHint(state.cur, g.notes[g.i]);
+  if (BRASS.has(state.cur)) return;
   const el = document.querySelector(`[data-k="${state.cur}"][data-a="${g.notes[g.i]}"]`);
   if (!el) return;
   el.classList.add('next');
@@ -131,11 +144,18 @@ function checkNote(midi) {
   markNext();
 }
 
-/** A song is offered on an instrument only if every one of its notes exists there. */
-function playableOn(song, kind) {
-  const have = new Set([...document.querySelectorAll(`[data-k="${kind}"][data-a]`)].map((el) => Number(el.dataset.a)));
-  return song.notes.every((m) => have.has(m));
+/**
+ * A song is offered on an instrument if every one of its notes exists there — as written, or moved
+ * by whole octaves as low instruments do (a tuba plays the tune two octaves down). Returns the shift
+ * in semitones, or null.
+ */
+function songShift(song, kind) {
+  const have = BRASS.has(kind) ? brassNotes(kind)
+    : new Set([...document.querySelectorAll(`[data-k="${kind}"][data-a]`)].map((el) => Number(el.dataset.a)));
+  return [0, -12, 12, -24].find((d) => song.notes.every((m) => have.has(m + d))) ?? null;
 }
+const playableOn = (song, kind) => songShift(song, kind) != null;
+const songNotes = (song, kind) => song.notes.map((m) => m + (songShift(song, kind) ?? 0));
 
 function renderSongs() {
   const sel = $('#song');
@@ -343,7 +363,7 @@ $('#tabs').addEventListener('click', (e) => {
 $('#lang').addEventListener('click', () => setLang(getLang() === 'en' ? 'ja' : 'en'));
 $('#start').addEventListener('click', () => {
   unlock();
-  state.game = { notes: SONGS[Number($('#song').value)].notes, i: 0, miss: 0, done: false };
+  state.game = { notes: songNotes(SONGS[Number($('#song').value)], state.cur), i: 0, miss: 0, done: false };
   renderGame();
   markNext();
 });
@@ -355,9 +375,9 @@ $('#listen').addEventListener('click', () => {
   const song = SONGS[Number($('#song').value)];
   const beat = 60000 / song.bpm;
   let at = 0;
-  song.notes.forEach((m, i) => {
+  songNotes(song, kind).forEach((m, i) => {
     const len = song.beats[i] * beat;
-    if (!HELD.has(kind)) timers.push(setTimeout(() => hit(kind, m, false), at));
+    if (!SUSTAINED.has(kind)) timers.push(setTimeout(() => hit(kind, m, false), at));
     else {
       timers.push(setTimeout(() => hit(kind, ['s', m], false), at));
       timers.push(setTimeout(() => hit(kind, ['e'], false), at + len * 0.88));
