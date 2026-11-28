@@ -325,7 +325,15 @@ button:focus-visible, select:focus-visible { outline: 3px solid var(--acc); outl
 .cbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .palette { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; flex: 1 1 200px; min-width: 0; }
 .palette::-webkit-scrollbar { display: none; }
-.palette button { flex: none; }
+.palette button { flex: none; position: relative; }
+.palette.editing { flex-wrap: wrap; overflow: visible; touch-action: none; }
+.palette.editing { padding: 10px 10px 2px 0; }
+.palette.editing button { cursor: grab; animation: wiggle .5s ease-in-out infinite alternate; }
+.palette.editing button.drag { animation: none; transform: scale(1.12); box-shadow: 0 0 0 3px var(--glow); z-index: 1; }
+.cdel { position: absolute; top: -9px; right: -9px; width: 24px; height: 24px; border-radius: 50%; background: #e8412c; color: #fff; font-size: 15px; line-height: 24px; text-align: center; box-shadow: 0 1px 3px #0008; }
+.cedit { min-height: 44px; padding: 0 12px; border-radius: 12px; border: 2px solid #ffffff55; background: transparent; color: var(--cream); font-family: inherit; font-weight: 800; font-size: 15px; cursor: pointer; }
+.cedit[aria-pressed="true"] { background: var(--glow); color: #2a1838; border-color: var(--glow); }
+@keyframes wiggle { from { transform: rotate(-1.5deg); } to { transform: rotate(1.5deg); } }
 .cname { min-height: 44px; min-width: 76px; padding: 0 14px; border-radius: 12px; border: 2px solid var(--glow); background: #ffd84a22; color: var(--glow); font-family: inherit; font-weight: 800; font-size: 20px; cursor: pointer; }
 .cname::after { content: " ▾"; font-size: 14px; }
 .cname[aria-expanded="true"]::after { content: " ▴"; }

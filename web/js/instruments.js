@@ -22,6 +22,7 @@ export const DRUM_PADS = [
 ];
 
 const DEFAULT_PALETTE = ['C', 'G', 'Am', 'F', 'D', 'Em'];
+const MAX_CHORDS = 48; // "my chords"; when full, adding waits until one is taken out
 const splitChord = (name) => { const m = /^([A-G][#b]?)(.*)$/.exec(name); return { root: ROOTS.indexOf(m[1]), type: m[2] }; };
 /** Notes of the default chords, pre-computed after start-up so the first strum has no hiccup. */
 export const guitarNotes = () => [...new Set(DEFAULT_PALETTE.flatMap((c) => { const { root, type } = splitChord(c); return chordNotes(root, type); }).filter((m) => m != null))];
@@ -340,6 +341,7 @@ function buildGuitar(hit) {
   ctl.innerHTML = `
     <div class="cbar">
       <div class="palette" id="palette"></div>
+      <button type="button" class="cedit" id="cedit" data-edit aria-pressed="false"></button>
       <button type="button" class="cname" id="cname" aria-expanded="false" aria-controls="cpanel"></button>
       <button type="button" class="strum" data-strum data-i="strum"></button>
       <span class="capo"><span data-i="capo"></span><button type="button" data-capo="-1" aria-label="-">−</button><b id="capoN"></b><button type="button" data-capo="1" aria-label="+">＋</button></span>
@@ -354,13 +356,20 @@ function buildGuitar(hit) {
     </div>`;
 
   const pretty = (name) => name.replace('#', '♯').replace(/^([A-G])b/, '$1♭');
+  let editing = false;
   const renderPalette = () => {
     $('#palette').innerHTML = pref.palette.map((c, i) =>
-      `<button type="button" data-c="${c}" class="${c === pref.chord ? 'sel' : ''}" title="${i < 9 ? i + 1 : ''}">${pretty(c)}</button>`).join('');
+      `<button type="button" data-c="${c}" class="${c === pref.chord ? 'sel' : ''}" title="${i < 9 ? i + 1 : ''}">${pretty(c)}${editing ? '<span class="cdel" data-del aria-label="×">×</span>' : ''}</button>`).join('');
     const inPalette = pref.palette.includes(pref.chord);
     const add = ctl.querySelector('[data-add]');
     add.dataset.i = inPalette ? 'chord_remove' : 'chord_add';
     add.textContent = t(add.dataset.i);
+    add.disabled = !inPalette && pref.palette.length >= MAX_CHORDS;
+    const edit = $('#cedit');
+    edit.dataset.i = editing ? 'chord_done' : 'chord_edit';
+    edit.textContent = t(edit.dataset.i);
+    edit.setAttribute('aria-pressed', String(editing));
+    $('#palette').classList.toggle('editing', editing);
   };
   const setChord = (name) => {
     pref.chord = name;
@@ -404,41 +413,65 @@ function buildGuitar(hit) {
   });
   ['pointerup', 'pointercancel', 'lostpointercapture'].forEach((ev) => box.addEventListener(ev, () => { lastY = null; }));
 
-  // Long-press a chord in "my chords" to remove it.
-  let pressTimer = 0;
-  let longPressed = false;
+  // Edit mode: drag a chord to a new place in "my chords", or × to take it out.
+  let drag = null; // { id, c, moved }
   ctl.addEventListener('pointerdown', (e) => {
     const chip = e.target.closest('#palette [data-c]');
-    if (!chip) return;
-    longPressed = false;
-    pressTimer = setTimeout(() => {
-      longPressed = true;
-      pref.palette = pref.palette.filter((c) => c !== chip.dataset.c);
-      setChord(pref.chord);
-    }, 550);
+    if (!editing || !chip || e.target.closest('[data-del]')) return;
+    e.preventDefault();
+    drag = { id: e.pointerId, c: chip.dataset.c, moved: false };
+    chip.classList.add('drag');
+    try { ctl.setPointerCapture(e.pointerId); } catch { /* ignore */ }
   });
-  ['pointerup', 'pointerleave', 'pointercancel'].forEach((ev) => ctl.addEventListener(ev, () => clearTimeout(pressTimer)));
+  ctl.addEventListener('pointermove', (e) => {
+    if (!drag || e.pointerId !== drag.id) return;
+    const over = document.elementFromPoint(e.clientX, e.clientY)?.closest?.('#palette [data-c]');
+    if (!over || over.dataset.c === drag.c) return;
+    const from = pref.palette.indexOf(drag.c);
+    const to = pref.palette.indexOf(over.dataset.c);
+    const list = pref.palette.filter((c) => c !== drag.c);
+    list.splice(to, 0, drag.c);
+    pref.palette = list;
+    drag.moved = from !== to;
+    renderPalette();
+    $(`#palette [data-c="${CSS.escape(drag.c)}"]`)?.classList.add('drag');
+    savePref('musicroom.guitar', pref);
+  });
+  ['pointerup', 'pointercancel'].forEach((ev) => ctl.addEventListener(ev, (e) => {
+    if (!drag || e.pointerId !== drag.id) return;
+    const { c, moved } = drag;
+    drag = null;
+    $('#palette .drag')?.classList.remove('drag');
+    if (!moved && ev === 'pointerup') setChord(c); // a plain tap still picks the chord
+  }));
   ctl.addEventListener('click', (e) => {
     const b = e.target.closest('button');
     if (!b) return;
     const { root, type } = splitChord(pref.chord);
     if (b.hasAttribute('data-strum')) strum();
-    else if (b.dataset.c != null) { if (!longPressed) setChord(b.dataset.c); }
+    else if (e.target.closest('[data-del]')) {
+      pref.palette = pref.palette.filter((c) => c !== b.dataset.c);
+      setChord(pref.chord);
+    } else if (b.dataset.c != null) { if (!editing) setChord(b.dataset.c); }
+    else if (b.hasAttribute('data-edit')) { editing = !editing; renderPalette(); }
     else if (b.id === 'cname') {
       const panel = $('#cpanel');
       panel.hidden = !panel.hidden;
       b.setAttribute('aria-expanded', String(!panel.hidden));
+      pref.panel = !panel.hidden;
+      savePref('musicroom.guitar', pref);
     } else if (b.dataset.root != null) setChord(ROOTS[Number(b.dataset.root)] + type);
     else if (b.dataset.type != null) setChord(ROOTS[root] + b.dataset.type);
     else if (b.dataset.capo != null) { pref.capo = Math.min(9, Math.max(0, pref.capo + Number(b.dataset.capo))); setChord(pref.chord); }
     else if (b.hasAttribute('data-add')) {
       pref.palette = pref.palette.includes(pref.chord)
         ? pref.palette.filter((c) => c !== pref.chord)
-        : [...pref.palette, pref.chord].slice(-12);
+        : pref.palette.length < MAX_CHORDS ? [...pref.palette, pref.chord] : pref.palette; // never drops one silently
       setChord(pref.chord);
     }
   });
 
+  if (pref.panel) { $('#cpanel').hidden = false; $('#cname').setAttribute('aria-expanded', 'true'); }
   setChord(pref.chord);
   return {
     strum,
