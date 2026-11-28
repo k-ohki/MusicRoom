@@ -2,7 +2,7 @@
 // Note labels carry data-n (a MIDI number) so they can be relabeled when the language changes.
 import { isNatural, noteName, t } from './i18n.js';
 import { thereminFreq, wahMidi } from './audio.js';
-import { guitarSVG, GUITAR_VIEW, violinSVG, VIOLIN_VIEW, VLN_Y, BOW_ZONE, wahSVG, WAH_VIEW, STEM, HEAD, trumpetSVG, tubaSVG, tromboneSVG, TRB, BRASS_DEFS, ocarinaSVG, OCARINA_VIEW, thereminSVG, DRUM_ART, DRUM_DEFS, responsiveViewBox } from './art.js';
+import { guitarSVG, GUITAR_VIEW, violinSVG, VIOLIN_VIEW, VLN_Y, BOW_ZONE, wahSVG, WAH_VIEW, STEM, HEAD, trumpetSVG, tubaSVG, tromboneSVG, TRB, BRASS_DEFS, BRASS_VIEW, BRASS_VIEW_LAND, LANDSCAPE, ocarinaSVG, OCARINA_VIEW, thereminSVG, DRUM_ART, DRUM_DEFS, responsiveViewBox } from './art.js';
 
 const $ = (s) => document.querySelector(s);
 const range = (lo, hi) => Array.from({ length: hi - lo + 1 }, (_, i) => lo + i);
@@ -663,6 +663,7 @@ const VALVE_DROP = { 1: 2, 2: 1, 3: 3 };
 function buildValveBrass(kind, svgHtml, partials, hit) {
   const box = $(`#${kind}`);
   box.innerHTML = svgHtml;
+  responsiveViewBox(box.querySelector('svg'), BRASS_VIEW, BRASS_VIEW_LAND.pads, LANDSCAPE);
   const down = new Map(); // pointerId -> { type: 'pad', i } | { type: 'valve', v }
   const latched = new Set();
   let sounding = null;
@@ -718,9 +719,12 @@ function buildTrombone(hit) {
   const box = $('#trb');
   box.innerHTML = tromboneSVG(TROMBONE_LANES);
   const svg = box.querySelector('svg');
+  responsiveViewBox(svg, BRASS_VIEW, BRASS_VIEW_LAND.lanes, LANDSCAPE);
+  const lanesG = box.querySelector('.b-lanes');
   const slide = box.querySelector('.tslide');
   const dot = box.querySelector('.tfinger');
-  const toSvg = (e) => new DOMPoint(e.clientX, e.clientY).matrixTransform(svg.getScreenCTM().inverse());
+  // Coordinates inside the lanes group, wherever the layout has moved it.
+  const toSvg = (e) => new DOMPoint(e.clientX, e.clientY).matrixTransform(lanesG.getScreenCTM().inverse());
   let id = null;
   let last = null;
   const play = (p, start) => {
