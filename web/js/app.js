@@ -161,11 +161,13 @@ function renderSongs() {
   const sel = $('#song');
   const kind = SONG_MODE.has(state.cur) ? state.cur : 'piano';
   const lang = getLang();
-  let v = sel.value || '0';
+  let v = sel.value;
+  if (!v) { try { v = localStorage.getItem('musicroom.song') || '0'; } catch { v = '0'; } }
   sel.innerHTML = SONGS.map((s, i) =>
     `<option value="${i}"${playableOn(s, kind) ? '' : ' disabled'}>${lang === 'ja' ? s.ja : s.en}</option>`).join('');
-  if (sel.options[Number(v)]?.disabled) {
-    v = String(SONGS.findIndex((s) => playableOn(s, kind)));
+  const first = SONGS.findIndex((s) => playableOn(s, kind));
+  if (sel.options[Number(v)]?.disabled && first >= 0) { // (none playable yet = instruments not built: keep the choice)
+    v = String(first);
     state.game = null;
     renderGame();
   }
@@ -385,7 +387,10 @@ $('#listen').addEventListener('click', () => {
     at += len;
   });
 });
-$('#song').addEventListener('change', () => { state.game = null; renderGame(); markNext(); });
+$('#song').addEventListener('change', () => {
+  state.game = null; renderGame(); markNext();
+  try { localStorage.setItem('musicroom.song', $('#song').value); } catch { /* ignore */ }
+});
 $('#rec').addEventListener('click', () => { unlock(); toggleRecord(); });
 $('#play').addEventListener('click', replay);
 $('#clear').addEventListener('click', () => {
@@ -428,7 +433,7 @@ prepare();
 let warmed = false;
 const firstGesture = () => {
   unlock();
-  if (!warmed) { warmed = true; warmPlucks(guitarNotes()); }
+  if (!warmed) { warmed = true; warmPlucks(guitarNotes()); db.askPersistence(); } // keep settings and recordings from being cleared
 };
 ['pointerdown', 'touchstart', 'keydown'].forEach((ev) => document.addEventListener(ev, firstGesture, { capture: true, passive: true }));
 
